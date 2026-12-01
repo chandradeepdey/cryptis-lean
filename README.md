@@ -12,14 +12,16 @@ Iris-Lean deficiencies that Cryptis works around.
 
 In the `Cryptis` directory you will find:
 
-- `Lib/*`: Signed multisets, encodings of Lean data as HeapLang values, HeapLang list programs,
-  ghost state indexed by namespaces and attached to ghost names, replicated state, mutable term
-  sets, total-WP tactics, and the adequacy of total WPs.
-- `Lib/EExp`, `Lib/DH`, `Lib/HMQV`: Extended exponents, Diffie–Hellman key shares, and the HMQV
-  key, with its injectivity and secrecy properties.
-- `Core/PreTerm/*`, `Core/Term/*`: Cryptographic terms, with exponentials and products in normal
-  form; the group of exponents acting on the Diffie–Hellman group; sizes, nonces and subterms;
-  and the functions that protocols use to build and inspect messages (`Spec`).
+- `Lib/*`: Multisets, finite functions, signed multisets, multivariate polynomials, rational
+  functions, free vectors, polynomial restriction, encodings of Lean data as HeapLang values,
+  HeapLang list programs, ghost state indexed by namespaces and attached to ghost names,
+  replicated state, mutable term sets, total-WP tactics, and the adequacy of total WPs.
+- `Lib/DH`, `Lib/HMQV`: Diffie–Hellman key shares and the HMQV key, with its injectivity and
+  secrecy properties.
+- `Core/PreTerm/*`, `Core/Term/*`: Cryptographic terms, with rational-function exponents and
+  free-module Diffie–Hellman values in normal form; the field of exponents acting on the
+  Diffie–Hellman vector space; sizes, nonces, subterms, presentations, and message functions
+  (`Spec`).
 - `Core/Minted`, `Core/TermMeta`, `Core/Public`: Minted terms, meta data attached to terms, and
   the predicate `isPublic`, which says that the attacker may know a term.
 - `Logic`, `Role`: The ghost state of Cryptis and its invariant, and the roles of a session.
@@ -34,6 +36,7 @@ In the `Cryptis` directory you will find:
 
 In the `CryptisExamples` directory you will find:
 
+- `AgreementLib`: Shared ledgers, session runners, and list checks for injective-agreement games.
 - `NSL`: Needham–Schroeder–Lowe public-key protocol: a session key is public only if a
   participant's secret key is, and in the secrecy game (`nsl_secure`) keys stay unguessable and
   are never reused.

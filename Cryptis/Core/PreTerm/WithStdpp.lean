@@ -8,7 +8,7 @@ public import Cryptis.Upstream.Iris.Countable
 
 /-! Pre-terms as ordinary data: their encoding as HeapLang values, which tags each constructor
 and operator with an integer, the `Countable` instances, the nonces of a pre-term, and the linear
-order on pre-terms that sorts the factors of products. -/
+order on pre-terms. -/
 
 @[expose] public section
 namespace Cryptis
@@ -21,17 +21,26 @@ namespace Tag
 
 @[rocq_alias cryptis.TInt_tag] abbrev int : Int := 0
 @[rocq_alias cryptis.TNonce_tag] abbrev nonce : Int := 1
+@[rocq_alias cryptis.TZero_tag] abbrev zero : Int := 2
+@[rocq_alias cryptis.TOne_tag] abbrev one : Int := 3
+@[rocq_alias cryptis.TGOne_tag] abbrev gone : Int := 4
+
 @[rocq_alias cryptis.TKey_tag] abbrev key : Int := 0
 @[rocq_alias cryptis.THash_tag] abbrev hash : Int := 1
+@[rocq_alias cryptis.TOpp_tag] abbrev opp : Int := 2
+@[rocq_alias cryptis.TInv_tag] abbrev inv : Int := 3
+@[rocq_alias cryptis.TGInv_tag] abbrev ginv : Int := 4
+
 @[rocq_alias cryptis.TPair_tag] abbrev pair : Int := 0
 @[rocq_alias cryptis.TSeal_tag] abbrev sealed : Int := 1
-@[rocq_alias cryptis.TExp_tag] abbrev exp : Int := 2
-@[rocq_alias cryptis.TMul_tag] abbrev mul : Int := 0
-@[rocq_alias cryptis.TGMul_tag] abbrev gmul : Int := 1
+@[rocq_alias cryptis.TAdd_tag] abbrev add : Int := 2
+@[rocq_alias cryptis.TMul_tag] abbrev mul : Int := 3
+@[rocq_alias cryptis.TGMul_tag] abbrev gmul : Int := 4
+@[rocq_alias cryptis.TExp_tag] abbrev exp : Int := 5
+
 @[rocq_alias cryptis.TOp0_tag] abbrev op0 : Int := 0
 @[rocq_alias cryptis.TOp1_tag] abbrev op1 : Int := 1
 @[rocq_alias cryptis.TOp2_tag] abbrev op2 : Int := 2
-@[rocq_alias cryptis.TOpN_tag] abbrev opN : Int := 3
 
 end Tag
 
@@ -77,29 +86,21 @@ attribute [rocq_alias cryptis.term_op0_eq_dec] instDecidableEqTermOp0
 attribute [rocq_alias cryptis.key_type_eq_dec] instDecidableEqKeyType
 attribute [rocq_alias cryptis.term_op1_eq_dec] instDecidableEqTermOp1
 attribute [rocq_alias cryptis.term_op2_eq_dec] instDecidableEqTermOp2
-attribute [rocq_alias cryptis.term_opN_eq_dec] instDecidableEqTermOpN
 attribute [rocq_alias cryptis.nonce_eq_dec] instDecidableEqNonce
 attribute [rocq_alias cryptis.nonce_inhabited] instInhabitedNonce
-attribute [rocq_alias cryptis.pre_term_eq_dec] PreTerm.instDecidableEq
+attribute [rocq_alias cryptis.pre_term_eq_dec] instDecidableEqPreTerm
 attribute [rocq_alias cryptis.pre_term_inhabited] instInhabitedPreTerm
 
-#rocq_ignore cryptis.term_op0O "Leibniz OFEs are built on demand with OFE.ofDiscrete"
-#rocq_ignore cryptis.key_typeO "Leibniz OFEs are built on demand with OFE.ofDiscrete"
-#rocq_ignore cryptis.term_op1O "Leibniz OFEs are built on demand with OFE.ofDiscrete"
-#rocq_ignore cryptis.term_op2O "Leibniz OFEs are built on demand with OFE.ofDiscrete"
-#rocq_ignore cryptis.term_opNO "Leibniz OFEs are built on demand with OFE.ofDiscrete"
-
-/-! ### The HeapLang encoding
-
-A pre-term is encoded as its constructor tag paired with its arguments. The operator and
-arguments of a binary or variadic constructor are nested to the left, so that the operator of `x`
-is `fst(fst(snd(x)))`. -/
+/-! ### The HeapLang encoding -/
 
 @[rocq_alias cryptis.repr_term_op0]
 instance : Encode TermOp0 where
   encode
     | .int n => hl_val((#Tag.int, #n))
     | .nonce a => hl_val((#Tag.nonce, #a.loc))
+    | .zero => hl_val((#Tag.zero, #()))
+    | .one => hl_val((#Tag.one, #()))
+    | .gone => hl_val((#Tag.gone, #()))
 
 @[rocq_alias cryptis.repr_key_type]
 instance : Encode KeyType := ⟨fun kt => hl_val(#kt.toInt)⟩
@@ -109,355 +110,219 @@ instance : Encode TermOp1 where
   encode
     | .key kt => hl_val((#Tag.key, &(encode kt)))
     | .hash => hl_val((#Tag.hash, #()))
+    | .opp => hl_val((#Tag.opp, #()))
+    | .inv => hl_val((#Tag.inv, #()))
+    | .ginv => hl_val((#Tag.ginv, #()))
+
+/-- The integer that encodes a binary operator. -/
+@[rocq_alias cryptis.int_of_term_op2]
+def TermOp2.toInt : TermOp2 → Int
+  | .pair => Tag.pair
+  | .sealed => Tag.sealed
+  | .add => Tag.add
+  | .mul => Tag.mul
+  | .gmul => Tag.gmul
+  | .exp => Tag.exp
 
 @[rocq_alias cryptis.repr_term_op2]
-instance : Encode TermOp2 where
-  encode
-    | .pair => hl_val(#Tag.pair)
-    | .sealed => hl_val(#Tag.sealed)
-    | .exp => hl_val(#Tag.exp)
+instance : Encode TermOp2 := ⟨fun o => hl_val(#o.toInt)⟩
 
-@[rocq_alias cryptis.repr_term_opN]
-instance : Encode TermOpN where
-  encode
-    | .mul => hl_val(#Tag.mul)
-    | .gmul => hl_val(#Tag.gmul)
-
-@[simp] theorem TermOp0.encode_int (n : Int) : encode (int n) = hl_val((#Tag.int, #n)) := rfl
-
-@[simp] theorem TermOp0.encode_nonce (a : Nonce) :
-    encode (nonce a) = hl_val((#Tag.nonce, #a.loc)) := rfl
-
-theorem KeyType.encode_eq (kt : KeyType) : encode kt = hl_val(#kt.toInt) := rfl
-
-@[simp] theorem TermOp1.encode_key (kt : KeyType) :
-    encode (key kt) = hl_val((#Tag.key, &(encode kt))) := rfl
-
-@[simp] theorem TermOp1.encode_hash : encode hash = hl_val((#Tag.hash, #())) := rfl
-
-@[simp] theorem TermOp2.encode_pair : encode pair = hl_val(#Tag.pair) := rfl
-
-@[simp] theorem TermOp2.encode_sealed : encode sealed = hl_val(#Tag.sealed) := rfl
-
-@[simp] theorem TermOp2.encode_exp : encode exp = hl_val(#Tag.exp) := rfl
-
-@[simp] theorem TermOpN.encode_mul : encode mul = hl_val(#Tag.mul) := rfl
-
-@[simp] theorem TermOpN.encode_gmul : encode gmul = hl_val(#Tag.gmul) := rfl
-
-theorem TermOp2.encode_eq (o : TermOp2) : encode o = hl_val(#(o.ctorIdx : Int)) := by
-  cases o <;> rfl
-
-theorem TermOpN.encode_eq (o : TermOpN) : encode o = hl_val(#(o.ctorIdx : Int)) := by
-  cases o <;> rfl
-
-mutual
-
-/-- The encoding of pre-terms. -/
-@[rocq_alias cryptis.val_of_pre_term]
-protected def Encode.preTerm : PreTerm → Val
+/-- The encoding of pre-terms as HeapLang values. -/
+def PreTerm.encodeVal : PreTerm → Val
   | .op0 o => hl_val((#Tag.op0, &(encode o)))
-  | .op1 o t => hl_val((#Tag.op1, (&(encode o), &(Encode.preTerm t))))
-  | .op2 o t₁ t₂ =>
-    hl_val((#Tag.op2, ((&(encode o), &(Encode.preTerm t₁)), &(Encode.preTerm t₂))))
-  | .opN o ps ns =>
-    hl_val((#Tag.opN, ((&(encode o), &(Encode.preTerms ps)), &(Encode.preTerms ns))))
+  | .op1 o t => hl_val((#Tag.op1, (&(encode o), &(t.encodeVal))))
+  | .op2 o t₁ t₂ => hl_val((#Tag.op2, ((&(encode o), &(t₁.encodeVal)), &(t₂.encodeVal))))
 
-/-- `Encode.list` at `Encode.preTerm`, spelled out so that `Encode.preTerm` is structurally
-recursive. -/
-protected def Encode.preTerms : List PreTerm → Val
-  | [] => hl_val(none())
-  | t :: ts => hl_val(some((&(Encode.preTerm t), &(Encode.preTerms ts))))
+@[rocq_alias cryptis.val_of_pre_term]
+instance : Encode PreTerm := ⟨PreTerm.encodeVal⟩
 
-end
+theorem encode_op0 (o : TermOp0) : encode (PreTerm.op0 o) = hl_val((#Tag.op0, &(encode o))) := rfl
+theorem encode_op1 (o : TermOp1) (t : PreTerm) :
+    encode (PreTerm.op1 o t) = hl_val((#Tag.op1, (&(encode o), &(encode t)))) := rfl
+theorem encode_op2 (o : TermOp2) (t₁ t₂ : PreTerm) :
+    encode (PreTerm.op2 o t₁ t₂) =
+      hl_val((#Tag.op2, ((&(encode o), &(encode t₁)), &(encode t₂)))) := rfl
 
-instance : Encode PreTerm := ⟨Encode.preTerm⟩
+theorem encode_termOp0_injective : Function.Injective (encode (α := TermOp0)) := by
+  intro a b h
+  cases a <;> cases b <;> simp [encode, Tag.int, Tag.nonce, Tag.zero, Tag.one, Tag.gone] at h <;>
+    first | rfl | exact congrArg TermOp0.int h | exact congrArg TermOp0.nonce (Nonce.ext h)
 
-theorem Encode.preTerms_eq_encode (ts : List PreTerm) : Encode.preTerms ts = encode ts := by
-  induction ts with
-  | nil => rfl
-  | cons t ts ih => rw [Encode.preTerms, ih]; rfl
+theorem encode_termOp1_injective : Function.Injective (encode (α := TermOp1)) := by
+  intro a b h
+  cases a <;> cases b <;> simp [encode, Tag.key, Tag.hash, Tag.opp, Tag.inv, Tag.ginv] at h <;>
+    first | rfl | exact congrArg TermOp1.key h
 
-namespace PreTerm
-
-variable {o₀ : TermOp0} {o₁ : TermOp1} {o₂ : TermOp2} {oₙ : TermOpN} {t t₁ t₂ : PreTerm}
-  {ps ns : List PreTerm}
-
-@[simp] theorem encode_op0 : encode (op0 o₀) = hl_val((#Tag.op0, &(encode o₀))) := rfl
-
-@[simp] theorem encode_op1 : encode (op1 o₁ t) = hl_val((#Tag.op1, (&(encode o₁), &(encode t)))) :=
-  rfl
-
-@[simp] theorem encode_op2 :
-    encode (op2 o₂ t₁ t₂) = hl_val((#Tag.op2, ((&(encode o₂), &(encode t₁)), &(encode t₂)))) :=
-  rfl
-
-@[simp] theorem encode_opN :
-    encode (opN oₙ ps ns) = hl_val((#Tag.opN, ((&(encode oₙ), &(encode ps)), &(encode ns)))) := by
-  simp only [encode, Encode.preTerm, Encode.preTerms_eq_encode]
-
-end PreTerm
-
-@[rocq_alias cryptis.repr_term_op0_inj]
-theorem TermOp0.encode_injective : Function.Injective (encode : TermOp0 → Val) := by
-  rintro (_ | ⟨_⟩) (_ | ⟨_⟩) h <;> simp_all [encode, Nonce.ext_iff]
-
-theorem KeyType.encode_injective : Function.Injective (encode : KeyType → Val) := fun _ _ h =>
-  KeyType.toInt_injective (by simpa [encode] using h)
-
-@[rocq_alias cryptis.repr_term_op1_inj]
-theorem TermOp1.encode_injective : Function.Injective (encode : TermOp1 → Val) := by
-  rintro (_ | _) (_ | _) h <;> simp_all [encode, ← KeyType.toInt_inj]
-
-@[rocq_alias cryptis.repr_term_op2_inj]
-theorem TermOp2.encode_injective : Function.Injective (encode : TermOp2 → Val) := by
-  rintro (_ | _ | _) (_ | _ | _) h <;> simp_all +decide
-
-@[rocq_alias cryptis.repr_term_opN_inj]
-theorem TermOpN.encode_injective : Function.Injective (encode : TermOpN → Val) := by
-  rintro (_ | _) (_ | _) h <;> simp_all +decide
-
-@[simp] theorem TermOp0.encode_inj {o o' : TermOp0} : encode o = encode o' ↔ o = o' :=
-  encode_injective.eq_iff
-
-@[simp] theorem KeyType.encode_inj {kt kt' : KeyType} : encode kt = encode kt' ↔ kt = kt' :=
-  encode_injective.eq_iff
-
-@[simp] theorem TermOp1.encode_inj {o o' : TermOp1} : encode o = encode o' ↔ o = o' :=
-  encode_injective.eq_iff
-
-@[simp] theorem TermOp2.encode_inj {o o' : TermOp2} : encode o = encode o' ↔ o = o' :=
-  encode_injective.eq_iff
-
-@[simp] theorem TermOpN.encode_inj {o o' : TermOpN} : encode o = encode o' ↔ o = o' :=
-  encode_injective.eq_iff
+theorem encode_termOp2_injective : Function.Injective (encode (α := TermOp2)) := by
+  intro a b h
+  cases a <;> cases b <;>
+    simp [encode, TermOp2.toInt, Tag.pair, Tag.sealed, Tag.add, Tag.mul, Tag.gmul, Tag.exp] at h <;>
+    rfl
 
 @[rocq_alias cryptis.val_of_pre_term_inj]
-theorem PreTerm.encode_injective : Function.Injective (encode : PreTerm → Val) := by
-  intro t₁
-  induction t₁ with (rintro (_ | _ | _ | _) h <;> simp +decide at h ⊢)
-  | op0 o => exact h
-  | op1 o t ih => exact ⟨h.1, ih h.2⟩
-  | op2 o t u iht ihu => exact ⟨h.1.1, iht h.1.2, ihu h.2⟩
-  | opN o ps ns ihp ihn =>
-    exact ⟨h.1.1, eq_of_encode_list_eq ihp h.1.2, eq_of_encode_list_eq ihn h.2⟩
+theorem PreTerm.encode_injective : Function.Injective (encode (α := PreTerm)) := by
+  intro a b h
+  induction a generalizing b with
+  | op0 o₁ =>
+    cases b with
+    | op0 o₂ =>
+      simp only [encode_op0, Val.pair.injEq, true_and] at h
+      exact congrArg PreTerm.op0 (encode_termOp0_injective h)
+    | op1 _ _ | op2 _ _ _ => cases h
+  | op1 o₁ t₁ ih =>
+    cases b with
+    | op1 o₂ t₂ =>
+      simp only [encode_op1, Val.pair.injEq, true_and] at h
+      rw [encode_termOp1_injective h.1, ih h.2]
+    | op0 _ | op2 _ _ _ => cases h
+  | op2 o₁ a₁ b₁ iha ihb =>
+    cases b with
+    | op2 o₂ a₂ b₂ =>
+      simp only [encode_op2, Val.pair.injEq, true_and] at h
+      rw [encode_termOp2_injective h.1.1, iha h.1.2, ihb h.2]
+    | op0 _ | op1 _ _ => cases h
 
-@[simp]
-theorem PreTerm.encode_inj {t₁ t₂ : PreTerm} : encode t₁ = encode t₂ ↔ t₁ = t₂ :=
-  encode_injective.eq_iff
+/-! ### Linear order on pre-terms -/
 
-/-! ### Countability -/
+instance : LinearOrder Nonce := LinearOrder.ofStd Nonce
+instance : LinearOrder PreTerm := LinearOrder.ofStd PreTerm
+
+/-! ### Countability (for Iris location metadata and namespaces) -/
 
 @[rocq_alias cryptis.nonce_countable]
-instance : Pos.Countable Nonce where
-  encode a := Pos.Countable.encode a.loc
-  decode p := (Pos.Countable.decode p).map Nonce.mk
-  decode_encode _ := by simp [Pos.Countable.decode_encode]
+instance : Pos.Countable Nonce :=
+  Pos.Countable.ofLeftInverse Nonce.loc Nonce.mk fun _ => rfl
 
 @[rocq_alias cryptis.int_of_key_type_countable]
-instance : Pos.Countable KeyType where
-  encode kt := Pos.Countable.encode kt.toInt
-  decode p := (Pos.Countable.decode p).map KeyType.ofInt
-  decode_encode _ := by simp [Pos.Countable.decode_encode]
+instance : Pos.Countable KeyType :=
+  Pos.Countable.ofLeftInverse KeyType.toInt KeyType.ofInt KeyType.ofInt_toInt
 
-/-! A pre-term is countable through the list of its operators in postfix order, which a stack
-machine decodes. This encoding is computable. -/
+/-- Symbols for the postfix encoding of pre-terms. -/
+inductive PreTermSym where
+  | op0 (o : TermOp0)
+  | op1 (o : TermOp1)
+  | op2 (o : TermOp2)
+
+def termOp0ToSum : TermOp0 → Int ⊕ Nonce ⊕ Fin 3
+  | .int n => .inl n
+  | .nonce a => .inr (.inl a)
+  | .zero => .inr (.inr 0)
+  | .one => .inr (.inr 1)
+  | .gone => .inr (.inr 2)
+
+def termOp0OfSum : Int ⊕ Nonce ⊕ Fin 3 → TermOp0
+  | .inl n => .int n
+  | .inr (.inl a) => .nonce a
+  | .inr (.inr ⟨0, _⟩) => .zero
+  | .inr (.inr ⟨1, _⟩) => .one
+  | .inr (.inr ⟨_, _⟩) => .gone
+
+def termOp1ToSum : TermOp1 → KeyType ⊕ Fin 4
+  | .key kt => .inl kt
+  | .hash => .inr 0
+  | .opp => .inr 1
+  | .inv => .inr 2
+  | .ginv => .inr 3
+
+def termOp1OfSum : KeyType ⊕ Fin 4 → TermOp1
+  | .inl kt => .key kt
+  | .inr ⟨0, _⟩ => .hash
+  | .inr ⟨1, _⟩ => .opp
+  | .inr ⟨2, _⟩ => .inv
+  | .inr ⟨_, _⟩ => .ginv
+
+def termOp2ToFin : TermOp2 → Fin 6
+  | .pair => 0
+  | .sealed => 1
+  | .add => 2
+  | .mul => 3
+  | .gmul => 4
+  | .exp => 5
+
+def termOp2OfFin : Fin 6 → TermOp2
+  | ⟨0, _⟩ => .pair
+  | ⟨1, _⟩ => .sealed
+  | ⟨2, _⟩ => .add
+  | ⟨3, _⟩ => .mul
+  | ⟨4, _⟩ => .gmul
+  | ⟨_, _⟩ => .exp
+
+instance {n : Nat} : Pos.Countable (Fin (n + 1)) :=
+  Pos.Countable.ofLeftInverse (fun i => i.val)
+    (fun k => if h : k < n + 1 then ⟨k, h⟩ else ⟨0, Nat.zero_lt_succ n⟩)
+    (fun i => by simp [i.isLt])
 
 instance : Pos.Countable TermOp0 :=
-  .ofLeftInverse (fun | .int n => .inl n | .nonce a => .inr a) (Sum.elim .int .nonce)
-    (by rintro (_ | _) <;> rfl)
+  Pos.Countable.ofLeftInverse termOp0ToSum termOp0OfSum fun o => by cases o <;> rfl
 
 instance : Pos.Countable TermOp1 :=
-  .ofLeftInverse (fun | .key kt => some kt | .hash => none) (Option.elim · .hash .key)
-    (by rintro (_ | _) <;> rfl)
+  Pos.Countable.ofLeftInverse termOp1ToSum termOp1OfSum fun o => by cases o <;> rfl
 
 instance : Pos.Countable TermOp2 :=
-  .ofLeftInverse TermOp2.ctorIdx (fun | 0 => .pair | 1 => .sealed | _ => .exp)
-    (by rintro (_ | _ | _) <;> rfl)
+  Pos.Countable.ofLeftInverse termOp2ToFin termOp2OfFin fun o => by cases o <;> rfl
 
-instance : Pos.Countable TermOpN :=
-  .ofLeftInverse TermOpN.ctorIdx (fun | 0 => .mul | _ => .gmul) (by rintro (_ | _) <;> rfl)
+def symToSum : PreTermSym → TermOp0 ⊕ TermOp1 ⊕ TermOp2
+  | .op0 o => .inl o
+  | .op1 o => .inr (.inl o)
+  | .op2 o => .inr (.inr o)
 
-namespace PreTerm
+def symOfSum : TermOp0 ⊕ TermOp1 ⊕ TermOp2 → PreTermSym
+  | .inl o => .op0 o
+  | .inr (.inl o) => .op1 o
+  | .inr (.inr o) => .op2 o
 
-/-- The symbols of the postfix encoding of pre-terms: the operators, with the lengths of the
-factor lists of products. -/
-abbrev Symbol := TermOp0 ⊕ TermOp1 ⊕ TermOp2 ⊕ (TermOpN × ℕ × ℕ)
+instance : Pos.Countable PreTermSym :=
+  Pos.Countable.ofLeftInverse symToSum symOfSum fun s => by cases s <;> rfl
 
-mutual
+def PreTerm.toSymbols : PreTerm → List PreTermSym
+  | .op0 o => [.op0 o]
+  | .op1 o t => t.toSymbols ++ [.op1 o]
+  | .op2 o t₁ t₂ => t₁.toSymbols ++ t₂.toSymbols ++ [.op2 o]
 
-/-- A pre-term in postfix order. -/
-def toSymbols : PreTerm → List Symbol
-  | op0 o => [.inl o]
-  | op1 o t => t.toSymbols ++ [.inr (.inl o)]
-  | op2 o t₁ t₂ => t₁.toSymbols ++ t₂.toSymbols ++ [.inr (.inr (.inl o))]
-  | opN o ps ns =>
-    listToSymbols ps ++ listToSymbols ns ++ [.inr (.inr (.inr (o, ps.length, ns.length)))]
-
-/-- A list of pre-terms in postfix order. -/
-def listToSymbols : List PreTerm → List Symbol
-  | [] => []
-  | t :: ts => t.toSymbols ++ listToSymbols ts
-
-end
-
-/-- One step of the stack machine that decodes `toSymbols`. -/
-def decodeStep : List PreTerm → Symbol → Option (List PreTerm)
-  | s, .inl o => some (op0 o :: s)
-  | t :: s, .inr (.inl o) => some (op1 o t :: s)
-  | t₂ :: t₁ :: s, .inr (.inr (.inl o)) => some (op2 o t₁ t₂ :: s)
-  | s, .inr (.inr (.inr (o, m, n))) =>
-    some (opN o ((s.drop n).take m).reverse (s.take n).reverse :: s.drop (n + m))
+def PreTerm.ofSymbolsAux : List PreTermSym → List PreTerm → Option (List PreTerm)
+  | [], st => some st
+  | .op0 o :: syms, st => ofSymbolsAux syms (.op0 o :: st)
+  | .op1 o :: syms, t :: st => ofSymbolsAux syms (.op1 o t :: st)
+  | .op2 o :: syms, t₂ :: t₁ :: st => ofSymbolsAux syms (.op2 o t₁ t₂ :: st)
   | _, _ => none
 
-/-- The pre-term encoded by a list of symbols, if any. -/
-def ofSymbols (l : List Symbol) : Option PreTerm :=
-  match l.foldlM decodeStep [] with
+theorem PreTerm.ofSymbolsAux_append (s₁ s₂ : List PreTermSym) (st : List PreTerm) :
+    ofSymbolsAux (s₁ ++ s₂) st = (ofSymbolsAux s₁ st).bind (ofSymbolsAux s₂) := by
+  induction s₁ generalizing st with
+  | nil => rfl
+  | cons sym s₁ ih =>
+    cases sym with
+    | op0 o => exact ih (.op0 o :: st)
+    | op1 o => cases st <;> [rfl; exact ih _]
+    | op2 o => cases st with
+      | nil => rfl
+      | cons t₂ st => cases st <;> [rfl; exact ih _]
+
+theorem PreTerm.ofSymbolsAux_toSymbols (t : PreTerm) (st : List PreTerm) :
+    ofSymbolsAux t.toSymbols st = some (t :: st) := by
+  induction t generalizing st with
+  | op0 o => rfl
+  | op1 o t ih => simp [toSymbols, ofSymbolsAux_append, ih, ofSymbolsAux]
+  | op2 o t₁ t₂ ih₁ ih₂ => simp [toSymbols, ofSymbolsAux_append, ih₁, ih₂, ofSymbolsAux]
+
+def PreTerm.ofSymbols (syms : List PreTermSym) : Option PreTerm :=
+  match ofSymbolsAux syms [] with
   | some [t] => some t
   | _ => none
 
-theorem foldlM_decodeStep_toSymbols (t : PreTerm) (s : List PreTerm) :
-    t.toSymbols.foldlM decodeStep s = some (t :: s) := by
-  induction t generalizing s with
-  | op0 => rfl
-  | op1 o t ih => simp [toSymbols, ih, decodeStep]
-  | op2 o t₁ t₂ ih₁ ih₂ => simp [toSymbols, ih₁, ih₂, decodeStep]
-  | opN o ps ns ihp ihn =>
-    have h {ts : List PreTerm} (ih : ∀ t ∈ ts, ∀ s, t.toSymbols.foldlM decodeStep s = some (t :: s))
-        (s : List PreTerm) : (listToSymbols ts).foldlM decodeStep s = some (ts.reverse ++ s) := by
-      induction ts generalizing s with
-      | nil => rfl
-      | cons t ts iht => simp_all [listToSymbols]
-    simp [toSymbols, h ihp, h ihn, decodeStep, List.drop_append]
+instance : Pos.Countable PreTerm :=
+  Pos.Countable.ofLeftInverse PreTerm.toSymbols
+    (fun syms => (PreTerm.ofSymbols syms).getD default) fun t => by
+    simp [PreTerm.ofSymbols, PreTerm.ofSymbolsAux_toSymbols]
 
-theorem ofSymbols_toSymbols (t : PreTerm) : ofSymbols t.toSymbols = some t := by
-  simp [ofSymbols, foldlM_decodeStep_toSymbols]
+/-! ### Nonces of a pre-term -/
 
-@[rocq_alias cryptis.pre_term_countable]
-instance : Pos.Countable PreTerm := .ofLeftInjection toSymbols ofSymbols ofSymbols_toSymbols
-
-end PreTerm
-
-/-! ### Comparisons -/
-
-theorem Nonce.compare_eq (a b : Nonce) : compare a b = compare a.loc.n b.loc.n := rfl
-
-@[simp] theorem TermOp0.compare_int_int (n m : Int) : compare (int n) (int m) = compare n m :=
-  Ordering.then_eq
-
-@[simp] theorem TermOp0.compare_nonce_nonce (a b : Nonce) :
-    compare (nonce a) (nonce b) = compare a b :=
-  Ordering.then_eq
-
-@[simp] theorem TermOp0.compare_int_nonce (n : Int) (a : Nonce) :
-    compare (int n) (nonce a) = .lt := rfl
-
-@[simp] theorem TermOp0.compare_nonce_int (a : Nonce) (n : Int) :
-    compare (nonce a) (int n) = .gt := rfl
-
-theorem KeyType.compare_eq (kt₁ kt₂ : KeyType) : compare kt₁ kt₂ = compare kt₁.toInt kt₂.toInt := by
-  cases kt₁ <;> cases kt₂ <;> rfl
-
-@[simp] theorem TermOp1.compare_key_key (kt₁ kt₂ : KeyType) :
-    compare (key kt₁) (key kt₂) = compare kt₁ kt₂ :=
-  Ordering.then_eq
-
-@[simp] theorem TermOp1.compare_key_hash (kt : KeyType) : compare (key kt) hash = .lt := rfl
-
-@[simp] theorem TermOp1.compare_hash_key (kt : KeyType) : compare hash (key kt) = .gt := rfl
-
-@[simp] theorem TermOp1.compare_hash_hash : compare hash hash = .eq := rfl
-
-theorem TermOp2.compare_eq (o₁ o₂ : TermOp2) : compare o₁ o₂ = compare o₁.ctorIdx o₂.ctorIdx :=
-  rfl
-
-theorem TermOpN.compare_eq (o₁ o₂ : TermOpN) : compare o₁ o₂ = compare o₁.ctorIdx o₂.ctorIdx :=
-  rfl
-
-namespace PreTerm
-
-variable {o₀ o₀' : TermOp0} {o₁ o₁' : TermOp1} {o₂ o₂' : TermOp2} {t t' u u' : PreTerm}
-
-theorem compare_op0 : compare (op0 o₀) (op0 o₀') = compare o₀ o₀' := rfl
-
-theorem compare_op1 :
-    compare (op1 o₁ t) (op1 o₁' t') = (compare o₁ o₁').then (compare t t') := rfl
-
-theorem compare_op2 :
-    compare (op2 o₂ t u) (op2 o₂' t' u') =
-      (compare o₂ o₂').then ((compare t t').then (compare u u')) :=
-  rfl
-
-theorem compare_of_ctorIdx_ne {t₁ t₂ : PreTerm} (h : t₁.ctorIdx ≠ t₂.ctorIdx) :
-    compare t₁ t₂ = compare t₁.ctorIdx t₂.ctorIdx :=
-  cmp_of_ctorIdx_ne h
-
-end PreTerm
-
-/-! ### Nonces -/
-
-/-- The nonce of a nullary operator, if any. -/
-@[rocq_alias cryptis.nonces_of_term_op0]
-def TermOp0.nonces : TermOp0 → Finset Nonce
-  | .int _ => ∅
-  | .nonce a => {a}
-
-namespace PreTerm
-
-/-- The nonces that occur in a pre-term. -/
+/-- The finite set of nonces occurring in a pre-term. -/
 @[rocq_alias cryptis.nonces_of_pre_term]
-def nonces : PreTerm → Finset Nonce
-  | op0 o => o.nonces
-  | op1 _ t => t.nonces
-  | op2 _ t₁ t₂ => t₁.nonces ∪ t₂.nonces
-  | opN _ ps ns => ps.foldr (fun t s => t.nonces ∪ s) ∅ ∪ ns.foldr (fun t s => t.nonces ∪ s) ∅
+def PreTerm.nonces : PreTerm → Finset Nonce
+  | .op0 (.nonce a) => {a}
+  | .op0 _ => ∅
+  | .op1 _ t => t.nonces
+  | .op2 _ t₁ t₂ => t₁.nonces ∪ t₂.nonces
 
-theorem mem_foldr_nonces {a : Nonce} {ts : List PreTerm} :
-    a ∈ ts.foldr (fun t s => t.nonces ∪ s) ∅ ↔ ∃ t ∈ ts, a ∈ t.nonces := by
-  induction ts with
-  | nil => simp
-  | cons t ts ih => simp [ih, or_and_right, exists_or]
-
-@[simp]
-theorem mem_nonces_opN {a : Nonce} {o : TermOpN} {ps ns : List PreTerm} :
-    a ∈ (opN o ps ns).nonces ↔ (∃ t ∈ ps, a ∈ t.nonces) ∨ ∃ t ∈ ns, a ∈ t.nonces := by
-  rw [nonces, Finset.mem_union, mem_foldr_nonces, mem_foldr_nonces]
-
-/-! ### The linear order on pre-terms -/
-
-/-- The order of `Ord PreTerm` as a Mathlib linear order, used to sort the factors of
-products. -/
-@[rocq_alias cryptis.pt_order, rocq_alias cryptis.pt_order_dec, rocq_alias cryptis.pt_order_refl,
-  rocq_alias cryptis.pt_order_trans, rocq_alias cryptis.pt_order_total,
-  rocq_alias cryptis.pt_order_antisymm, rocq_alias cryptis.pre_term_lexico,
-  rocq_alias cryptis.pre_term_lexico_irrefl, rocq_alias cryptis.pre_term_lexico_trans,
-  rocq_alias cryptis.pre_term_lexico_strict, rocq_alias cryptis.pre_term_lexico_trichotomyT]
-instance : LinearOrder PreTerm := .ofStd PreTerm
-
-theorem le_iff_compare_isLE {t₁ t₂ : PreTerm} : t₁ ≤ t₂ ↔ (compare t₁ t₂).isLE := .rfl
-
-attribute [rocq_alias cryptis.pt_order_lexico] le_iff_eq_or_lt
-
-#rocq_ignore cryptis.bool_decide_pt_order "PreTerm's order is a single Mathlib LinearOrder"
-#rocq_ignore cryptis.seqlexi_lexico "List orders are List.compareLex; see PreTerm.compare_opN"
-#rocq_ignore cryptis.pt_order_N "PreTerm.compare_opN"
-#rocq_ignore cryptis.int_of_term_op2
-  "Only used by op2_le; the HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.int_of_term_opN
-  "Only used by opN_le; the HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.kt_le "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op0_le "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op1_le "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op2_le "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.opN_le "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.kt_leE "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op0_leE "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op1_leE "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.op2_leE "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.opN_leE "The HeapLang comparison specs can state compare directly"
-#rocq_ignore cryptis.pt_orderE "PreTerm.cmp is defined by this equation"
-#rocq_ignore cryptis.sorted_StronglySorted "Bridge between mathcomp and stdpp sortedness"
-#rocq_ignore cryptis.sort_merge_sort "Bridge between mathcomp and stdpp sorting"
-
-end PreTerm
 end Cryptis

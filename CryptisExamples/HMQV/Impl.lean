@@ -40,7 +40,7 @@ def tagHash (c : String) : Val := hl_val%
 @[rocq_alias cryptis.examples.hmqv.g]
 def g : Term := .int 0
 
-#rocq_ignore cryptis.examples.hmqv.one "The unit of the group, ↑(1 : Term.G)"
+#rocq_ignore cryptis.examples.hmqv.one "The unit of the group, Term.gone"
 
 /-- A long-term key pair. -/
 @[rocq_alias cryptis.examples.hmqv.mk_lt_key]
@@ -54,16 +54,16 @@ def sessionKey : Val := hl_val% λ σ, &HL.deriveSEncKey (&(tagHash "key") [σ])
 /-- The initiator, with long-term key pair `pa`, `Pa`, talking to the peer with long-term public
 key `Pb` for the usage `N`. It returns the session key, if the run succeeds. -/
 @[rocq_alias cryptis.examples.hmqv.initiator]
-def initiator : Val := hl_val%
+noncomputable def initiator : Val := hl_val%
   λ c pa Pa Pb N,
-    guard: ~ (&HL.eqTerm Pb &(encode (↑(1 : Term.G) : Term))) in
+    guard: ~ (&HL.eqTerm Pb &(encode Term.gone)) in
     let xa := &HL.mkNonce #();
     let Xa := &HL.texp &(encode g) xa;
     &HL.send c (&HL.termOfList [Xa, Pa]);
     bind: m2 := &HL.listOfTerm (&HL.recv c) in
     list_match [Xb, Ab] := m2 in
     let σ := &(HL.hmqvKE hmqvN "init" "resp") pa xa Pa Xa Pb Xb;
-    guard: ~ (&HL.eqTerm σ &(encode (↑(1 : Term.G) : Term))) in
+    guard: ~ (&HL.eqTerm σ &(encode Term.gone)) in
     guard: &HL.eqTerm Ab (&(tagHash "m2") [σ, N]) in
     &HL.send c (&(tagHash "m3") [σ, N]);
     some(&sessionKey σ)
@@ -82,13 +82,13 @@ def responderListen : Val := hl_val%
 `Xa`, `Pa`. It returns the HMQV key. The key is fixed once the responder has answered, and the last
 message only confirms it, so a caller may use the key before `responderFinish`. -/
 @[rocq_alias cryptis.examples.hmqv.responder_accept]
-def responderAccept : Val := hl_val%
+noncomputable def responderAccept : Val := hl_val%
   λ c pb Pb Xa Pa N,
-    guard: ~ (&HL.eqTerm Pa &(encode (↑(1 : Term.G) : Term))) in
+    guard: ~ (&HL.eqTerm Pa &(encode Term.gone)) in
     let xb := &HL.mkNonce #();
     let Xb := &HL.texp &(encode g) xb;
     let σ := &(HL.hmqvKE hmqvN "resp" "init") pb xb Pb Xb Pa Xa;
-    guard: ~ (&HL.eqTerm σ &(encode (↑(1 : Term.G) : Term))) in
+    guard: ~ (&HL.eqTerm σ &(encode Term.gone)) in
     &HL.send c (&HL.termOfList [Xb, &(tagHash "m2") [σ, N]]);
     some(σ)
 
@@ -102,7 +102,7 @@ def responderFinish : Val := hl_val%
 
 /-- `responderAccept` followed by `responderFinish`. -/
 @[rocq_alias cryptis.examples.hmqv.responder_confirm]
-def responderConfirm : Val := hl_val%
+noncomputable def responderConfirm : Val := hl_val%
   λ c pb Pb Xa Pa N,
     bind: σ := &responderAccept c pb Pb Xa Pa N in
     &responderFinish c σ N

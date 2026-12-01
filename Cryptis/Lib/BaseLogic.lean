@@ -4,7 +4,6 @@ public import Iris.Instances.Lib.Invariants
 public import Iris.BI.Lib.GenHeap
 public import Cryptis.Upstream.Iris.BILemmas
 public import Cryptis.Upstream.Iris.NamespaceMap
-public import Cryptis.Upstream.Iris.ProofModeInstances
 
 /-! Switches and escrows.
 

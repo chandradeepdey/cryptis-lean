@@ -303,12 +303,12 @@ instance termOwn_persistent {a : F.ap (IProp GF)} [ORA.CoreId a] :
   unfold termOwn; infer_instance
 
 @[rocq_alias cryptis.term_own_timeless]
-instance termOwn_timeless {a : F.ap (IProp GF)} [OFE.DiscreteE a] :
+instance termOwn_timeless {a : F.ap (IProp GF)} [OFE.DiscreteE (SI := Nat) a] :
     Timeless (termOwn (GF := GF) t N a) := by
   unfold termOwn; infer_instance
 
 @[rocq_alias cryptis.term_own_ne]
-instance termOwn_ne : OFE.NonExpansive (termOwn (GF := GF) (F := F) t N) where
+instance termOwn_ne : OFE.NonExpansive (SI := Nat) (termOwn (GF := GF) (F := F) t N) where
   ne _ _ _ h := exists_ne fun _ => sep_ne.ne .rfl (nown_ne.ne h)
 
 #rocq_ignore cryptis.term_own_proper "Derivable using NonExpansive.eqv"

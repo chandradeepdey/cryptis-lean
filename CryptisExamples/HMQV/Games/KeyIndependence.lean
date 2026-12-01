@@ -22,6 +22,7 @@ checks succeed.
   adequacy. -/
 
 @[expose] public section
+noncomputable section
 
 namespace CryptisExamples.HMQV.KeyIndependence
 

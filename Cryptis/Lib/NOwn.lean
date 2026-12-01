@@ -70,11 +70,11 @@ instance nown_persistent {a : F.ap (IProp GF)} [ORA.CoreId a] : Persistent (nown
   unfold nown; infer_instance
 
 @[rocq_alias cryptis.nown_timeless]
-instance nown_timeless {a : F.ap (IProp GF)} [OFE.DiscreteE a] : Timeless (nown γ N a) := by
+instance nown_timeless {a : F.ap (IProp GF)} [OFE.DiscreteE (SI := Nat) a] : Timeless (nown γ N a) := by
   unfold nown; infer_instance
 
 @[rocq_alias cryptis.nown_ne]
-instance nown_ne : OFE.NonExpansive (nown (GF := GF) (F := F) γ N) where
+instance nown_ne : OFE.NonExpansive (SI := Nat) (nown (GF := GF) (F := F) γ N) where
   ne _ _ _ h := exists_ne fun _ => and_ne.ne .rfl (iOwn_ne.ne h)
 
 #rocq_ignore cryptis.nown_proper "Derivable using NonExpansive.eqv"

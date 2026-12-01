@@ -213,30 +213,46 @@ end HL
 
 /-! ## Specifications -/
 
+private theorem encode_keyType (kt : KeyType) : encode kt = hl_val(#kt.toInt) := rfl
+
 namespace WpEncode
 
-attribute [scoped wp_expr_simp] KeyType.encode_eq KeyType.toInt.eq_1 KeyType.toInt.eq_2
-  KeyType.toInt.eq_3 KeyType.toInt.eq_4 KeyType.toInt.eq_5
+attribute [scoped wp_expr_simp] encode_keyType KeyType.toInt
+  Tag.op0 Tag.op1 Tag.op2 Tag.int Tag.nonce Tag.zero Tag.one Tag.gone
+  Tag.key Tag.hash Tag.opp Tag.inv Tag.ginv
+  Tag.pair Tag.sealed Tag.add Tag.mul Tag.gmul Tag.exp
 
 end WpEncode
 
 open scoped WpLit WpEncode
 
 set_option hygiene false in
-/-- Split a term into its constructors, and a non-free term into an exponential or a
-product. -/
+/-- Split a term into its constructors, and a non-free term into its pre-term operator cases. -/
 local macro "term_cases " t:term : tactic =>
-  `(tactic| (rcases $t:term with _ | ⟨_, _⟩ | _ | ⟨_, _⟩ | ⟨_, _⟩ | _ | ⟨_, _, h⟩ <;>
-    try obtain ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ := PreTerm.isNonFree_iff.mp h))
+  `(tactic| (rcases $t:term with _ | ⟨_, _⟩ | _ | ⟨_, _⟩ | ⟨_, _⟩ | _ | ⟨pt, _, h⟩ <;>
+    try (rcases pt with o | ⟨o, _⟩ | ⟨o, _, _⟩ <;> cases o <;>
+      try (exfalso; exact Bool.false_ne_true h))))
+
+private theorem encode_op0_zero : encode TermOp0.zero = hl_val((#Tag.zero, #())) := rfl
+private theorem encode_op0_one : encode TermOp0.one = hl_val((#Tag.one, #())) := rfl
+private theorem encode_op0_gone : encode TermOp0.gone = hl_val((#Tag.gone, #())) := rfl
+private theorem encode_op1_opp : encode TermOp1.opp = hl_val((#Tag.opp, #())) := rfl
+private theorem encode_op1_inv : encode TermOp1.inv = hl_val((#Tag.inv, #())) := rfl
+private theorem encode_op1_ginv : encode TermOp1.ginv = hl_val((#Tag.ginv, #())) := rfl
+private theorem encode_op2_add : encode TermOp2.add = hl_val(#Tag.add) := rfl
+private theorem encode_op2_mul : encode TermOp2.mul = hl_val(#Tag.mul) := rfl
+private theorem encode_op2_gmul : encode TermOp2.gmul = hl_val(#Tag.gmul) := rfl
+private theorem encode_op2_exp : encode TermOp2.exp = hl_val(#Tag.exp) := rfl
 
 /-- Unfold the encodings of terms, options, pairs and lists, evaluate the resulting tests, and
 unfold the given definitions. -/
 local macro "simp_encode" " [" ids:Lean.Parser.Tactic.simpLemma,* "]" : tactic =>
   `(tactic| simp only [Term.encode_int, Term.encode_pair, Term.encode_nonce, Term.encode_key,
-    Term.encode_sealed, Term.encode_hash, Term.encode_nonFree, PreTerm.encode_op2,
-    PreTerm.encode_opN, TermOp2.encode_exp, encode_some, encode_none, encode_prod, encode_int,
-    encode_nil, encode_cons, KeyType.encode_eq, KeyType.toInt.eq_1, KeyType.toInt.eq_2,
-    KeyType.toInt.eq_3, KeyType.toInt.eq_4, KeyType.toInt.eq_5, Option.some.injEq,
+    Term.encode_sealed, Term.encode_hash, Term.encode_nonFree, encode_op0, encode_op1, encode_op2,
+    encode_op0_zero, encode_op0_one, encode_op0_gone, encode_op1_opp, encode_op1_inv,
+    encode_op1_ginv, encode_op2_add, encode_op2_mul, encode_op2_gmul, encode_op2_exp,
+    encode_some, encode_none, encode_prod, encode_int,
+    encode_nil, encode_cons, encode_keyType, KeyType.toInt, Option.some.injEq,
     eq_self_iff_true, _root_.decide_true, _root_.decide_false, ite_true, ite_false, reduceCtorEq,
     $ids,*])
 
@@ -315,7 +331,7 @@ theorem wp_termOfList (ts : List Term) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_list_of_term]
 theorem twp_listOfTerm (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.toList t)) ⊢ WP hl(&listOfTerm &(encode t)) @ s; E [{ Ψ }] := by
-  induction t using Term.tsize_induction generalizing Ψ with | _ t ih => ?_
+  induction hsz : t.tsize using Nat.strong_induction_on generalizing t Ψ with | _ n ih => ?_
   iintro H
   twp_rec
   twp_apply twp_eqTerm
@@ -328,7 +344,7 @@ theorem twp_listOfTerm (t : Term) (Ψ : Val → IProp GF) :
   case pair t₁ t₂ =>
     simp_encode [Spec.untuple]
     twp_pures
-    twp_apply ih t₂ (by simp; omega)
+    twp_apply ih t₂.tsize (by subst hsz; simp [Term.tsize_pair]) t₂ _ rfl
     cases h : Spec.toList t₂ with
     | none => simp_encode []; twp_pures; ifinish [Spec.toList, h, Option.map_none]
     | some ts =>

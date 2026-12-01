@@ -22,6 +22,7 @@ stuck, so this holds.
 - `wp_game` puts them together, and `hmqv_kci_secure` concludes by adequacy. -/
 
 @[expose] public section
+noncomputable section
 
 namespace CryptisExamples.HMQV.KCI
 

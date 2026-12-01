@@ -1,6 +1,12 @@
 module
 
 public import Cryptis.Primitives.Notations
+public import Cryptis.Primitives.MSet
+public import Cryptis.Primitives.FFun
+public import Cryptis.Primitives.SMS
+public import Cryptis.Primitives.PolyGcd
+public import Cryptis.Primitives.Poly
+public import Cryptis.Primitives.Frac
 public import Cryptis.Primitives.PreTerm
 public import Cryptis.Primitives.Comp
 public import Cryptis.Primitives.Simple

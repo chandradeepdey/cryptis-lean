@@ -57,14 +57,14 @@ local bi (IProp GF)
 /-- The first message carries the nonce of the initiator `skI`, which is public exactly when one
 of the participants is compromised. -/
 @[rocq_alias cryptis.examples.nsl.msg1_pred]
-abbrev msg1Pred (skR : Key .aenc) (m1 : Term) : IProp GF :=
+noncomputable abbrev msg1Pred (skR : Key .aenc) (m1 : Term) : IProp GF :=
   iprop(∃ (nI : Term) (skI : Key .aenc), ⌜m1 = Spec.ofList [nI, Spec.pkey skI]⌝ ∧
     (isPublic nI ↔ ▷ (isPublic skI ∨ isPublic skR)))
 
 /-- The second message carries the nonce of the responder `skR`, which is public exactly when one
 of the participants is compromised. -/
 @[rocq_alias cryptis.examples.nsl.msg2_pred]
-abbrev msg2Pred (skI : Key .aenc) (m2 : Term) : IProp GF :=
+noncomputable abbrev msg2Pred (skI : Key .aenc) (m2 : Term) : IProp GF :=
   iprop(∃ (nI nR : Term) (skR : Key .aenc), ⌜m2 = Spec.ofList [nI, nR, Spec.pkey skR]⌝ ∧
     (isPublic nR ↔ ▷ (isPublic skI ∨ isPublic skR)))
 
@@ -74,7 +74,7 @@ abbrev msg3Pred (_skR : Key .aenc) (_nR : Term) : IProp GF := iprop(True)
 
 /-- The message predicates of the protocol. -/
 @[rocq_alias cryptis.examples.nsl.nsl_ctx]
-abbrev nslCtx : IProp GF :=
+noncomputable abbrev nslCtx : IProp GF :=
   iprop(keyPred .aenc (nslN.@"m1") msg1Pred ∧ keyPred .aenc (nslN.@"m2") msg2Pred ∧
     keyPred .aenc (nslN.@"m3") msg3Pred)
 
@@ -97,7 +97,7 @@ theorem nslCtx_alloc {E₁ E₂ : CoPset} (h : ↑nslN ⊆ E₁) :
 /-- A session between `skI` and `skR`: its key is minted, and public exactly when one of them is
 compromised. -/
 @[rocq_alias cryptis.examples.nsl.session_NSL]
-abbrev sessionNSL (skI skR : Key .aenc) (si : SessInfo) : IProp GF :=
+noncomputable abbrev sessionNSL (skI skR : Key .aenc) (si : SessInfo) : IProp GF :=
   iprop(⌜skI = si.init⌝ ∗ ⌜skR = si.resp⌝ ∗ minted si.key ∗
     □ (isPublic si.key ↔ ▷ (isPublic skI ∨ isPublic skR)))
 
@@ -287,7 +287,7 @@ theorem wp_resp (c : Val) (skR : Key .aenc) :
       · iintro ⟨-, -, -, #HmnR⟩
         iexact HmnR
   simp only [later_intuitionistically_eq]
-  rw [(bigSepFinset_insert (by simp)).to_eq, (bigSepFinset_singleton _).to_eq]
+  rw [(bigSepFinset_insert (by simp [Key.toTerm])).to_eq, (bigSepFinset_singleton _).to_eq]
   icases Htoks with ⟨Htok, -⟩
   wp_pures
   wp_list

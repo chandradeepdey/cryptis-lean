@@ -48,7 +48,7 @@ theorem wp_responderListen (c : Val) :
   wp_apply HL.wp_isVerifyKey pkI $$ []
   · iapply isPublic_minted $$ HppkI
   isplit
-  on_goal 2 => ((try wp_pures); ileft; ipureintro; rfl)
+  on_goal 2 => (wp_pures; ileft; ipureintro; rfl)
   iintro %skI %rfl #HmI
   wp_pures
   imodintro
@@ -76,8 +76,7 @@ theorem wp_responderConfirm (c : Val) (skI skR : Key .sign) (ga : Term) (N : Nam
         iprop(⌜r = some ↑si.key⌝ ∗ session ρ .resp si ∗ ψ si ∗
           (compromised .resp si ∨ φ si .resp)) }} := by
   iintro %Ψ ⟨#Hc, #Hctx, ⟨#H2, #H3⟩, #HNφ, #Hpga, #HmI, #HmR, Hhook⟩ Hpost
-  have hx : (int 0).isExp = false := rfl
-  have hg : (int 0).isProd .gmul = false := rfl
+  have gD : (int 0).isDh = false := rfl
   ihave #Hg : isPublic (int 0) $$ []
   · iapply (isPublic_int 0).mpr; itrivial
   ihave #HpI := (isPublic_pkey_sign skI).mpr $$ HmI
@@ -92,7 +91,8 @@ theorem wp_responderConfirm (c : Val) (skI skR : Key .sign) (ga : Term) (N : Nam
   · iintro %t %ht
     simp at ht
   · iintro %b
-    rw [(bigSepFinset_singleton _).to_eq, (minted_exp hx hg _).to_eq, (minted_int 0).to_eq]
+    have hnz : toFrac (b : Term) ≠ 0 := by rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _
+    rw [(bigSepFinset_singleton _).to_eq, (minted_exp gD hnz).to_eq, (minted_int 0).to_eq]
     iintro !>
     isplit
     · iintro #H; isplit; itrivial; iexact H
@@ -109,7 +109,7 @@ theorem wp_responderConfirm (c : Val) (skI skR : Key .sign) (ga : Term) (N : Nam
   imod termMeta_set N Std.LawfulSet.subset_refl $$ HuseTok with #Huse
   imod Hhook $$ %b Htok with ⟨Hgift, Hψ⟩
   imod isoDHReady_alloc N si .init $$ HNφ Hgift with #Hready
-  ihave #Hpgb := isPublic_dh_share hx hg rfl $$ Hg Hmb Hpredb
+  ihave #Hpgb := isPublic_dh_share gD rfl $$ Hg Hmb Hpredb
   wp_pures
   wp_apply wp_mkKeyShare
   wp_pures
@@ -192,7 +192,11 @@ theorem wp_responderConfirm (c : Val) (skI skR : Key .sign) (ga : Term) (N : Nam
     icases Hinv with ⟨%a, %gb', %skR', %e, #Hinv⟩
     simp only [Spec.ofList_inj, List.cons.injEq, Key.pkey_injective.eq_iff, _root_.and_true] at e
     obtain ⟨rfl, rfl, rfl⟩ := e
-    rw [exp_right_comm (int 0) (b : Term) (a : Term)]
+    rw [show ((int 0).exp b).exp a = ((int 0).exp a).exp b from by
+      apply Term.preVec_injective; simp only [Term.preVec_exp]
+      change (a : Term).preFrac • (b : Term).preFrac • (int 0).preVec =
+        (b : Term).preFrac • (a : Term).preFrac • (int 0).preVec
+      rw [← mul_smul, ← mul_smul, _root_.mul_comm]]
     icases Hinv with (#Hcomp | ⟨%N', %φ', %ρ', #Huse', #HNφ', #Hok, #HreadyR⟩)
     · imod termMeta_set true Std.LawfulSet.subset_refl $$ HcompTok with #Hc
       imodintro

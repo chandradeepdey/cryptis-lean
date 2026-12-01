@@ -12,8 +12,9 @@ a public key, and the peer's long-term private key has leaked, if the peer is ho
 private keys are deleted right away, so they never leak.
 
 - Session information: a session records both long-term public keys, which identify the parties,
-  both ephemeral public keys and the HMQV key. A session that a role accepts is determined by its
-  key (`sessionOf_key_inj`).
+  both ephemeral public keys and the HMQV key. A session that a role accepts determines that
+  party's ephemeral share from its key (`sessionOf_key_share`), and with a vetted peer long-term
+  key the key determines the whole session (`respSI_inj_vetted`).
 - Usages: each use `N` of the protocol registers with `hmqvPred` what each party receives from its
   peer in a session, and the condition under which a session is released. The right to register
   them comes from allocating the ghost state (`hmqvGS_alloc`).
@@ -37,18 +38,28 @@ open Cryptis Iris Iris.BI Iris.HeapLang Iris.ProofMode BigSepFinset Term
 @[rocq_alias cryptis.examples.hmqv.hash_result]
 abbrev hashResult (c : String) (t : Term) : Term := .hash (Spec.tag (ofNamespace (hmqvN.@c)) t)
 
-@[rocq_alias cryptis.examples.hmqv.gNX]
-theorem isExp_g : g.isExp = false := rfl
-
-@[rocq_alias cryptis.examples.hmqv.gNm]
-theorem isProd_g : g.isProd .gmul = false := rfl
+@[rocq_alias cryptis.examples.hmqv.gD]
+theorem isDh_g : g.isDh = false := rfl
 
 @[rocq_alias cryptis.examples.hmqv.tags]
 theorem init_ne_resp : "init" ≠ "resp" := by decide
 
 #rocq_ignore cryptis.examples.hmqv.tags' "init_ne_resp.symm"
-#rocq_ignore cryptis.examples.hmqv.TExp_g_inj "Cryptis.nonce_eq_of_exp_eq isExp_g isProd_g"
-#rocq_ignore cryptis.examples.hmqv.TExp_g_neq_one "Cryptis.ofTerm_exp_ne_one isProd_g"
+
+@[rocq_alias cryptis.examples.hmqv.TExp_g_inj]
+theorem exp_g_inj {p p' : Nonce} (h : g.exp p = g.exp p') : p = p' := by
+  have h1 := congrArg (fun u => (log g u).toFrac) h
+  have hg : (log g g).toFrac = 1 := by rw [Term.toFrac_log_of_not_isDh isDh_g, ite_eq_left rfl]
+  rw [toFrac_log_exp, toFrac_log_exp, hg, _root_.one_mul, _root_.one_mul] at h1
+  exact Term.nonce.inj (Term.toFrac_injective h1)
+
+@[rocq_alias cryptis.examples.hmqv.TExp_g_neq_one]
+theorem exp_g_ne_gone (p : Nonce) : g.exp p ≠ Term.gone := by
+  intro h
+  have h1 := congrArg (fun u => (log g u).toFrac) h
+  have hg : (log g g).toFrac = 1 := by rw [Term.toFrac_log_of_not_isDh isDh_g, ite_eq_left rfl]
+  rw [toFrac_log_exp, toFrac_log_gone, hg, _root_.one_mul, toFrac_of_not_isMod rfl] at h1
+  exact Frac.var_ne_zero _ h1
 
 /-- The participants of a session, their ephemeral public keys, and the HMQV key. -/
 @[rocq_alias cryptis.examples.hmqv.sess_info]
@@ -62,7 +73,7 @@ structure SessInfo where
   /-- The responder's ephemeral public key. -/
   respShare : Term
   /-- The HMQV key. -/
-  secret : G
+  secret : Term
 
 attribute [rocq_alias cryptis.examples.hmqv.SessInfo] SessInfo.mk
 attribute [rocq_alias cryptis.examples.hmqv.si_init] SessInfo.init
@@ -72,7 +83,7 @@ attribute [rocq_alias cryptis.examples.hmqv.si_resp_share] SessInfo.respShare
 attribute [rocq_alias cryptis.examples.hmqv.si_secret] SessInfo.secret
 
 @[rocq_alias cryptis.examples.hmqv.sess_info_inhabited]
-instance : Inhabited SessInfo := ⟨⟨default, default, default, default, 1⟩⟩
+noncomputable instance : Inhabited SessInfo := ⟨⟨default, default, default, default, Term.gone⟩⟩
 
 namespace SessInfo
 
@@ -90,7 +101,7 @@ abbrev staticOf : Role → SessInfo → Term
 
 /-- The session key. -/
 @[rocq_alias cryptis.examples.hmqv.si_key]
-def key (si : SessInfo) : Key .senc := ⟨hashResult "key" (Spec.ofList [↑si.secret])⟩
+def key (si : SessInfo) : Key .senc := ⟨hashResult "key" (Spec.ofList [si.secret])⟩
 
 @[rocq_alias cryptis.examples.hmqv.si_key_inj]
 theorem secret_eq_of_key_eq {si₁ si₂ : SessInfo} (h : si₁.key = si₂.key) :
@@ -113,19 +124,19 @@ noncomputable abbrev respSI (Pa Xa : Term) (pb xb : Nonce) : SessInfo :=
 @[rocq_alias cryptis.examples.hmqv.init_resp_si]
 theorem initSI_eq_respSI (pa xa pb xb : Nonce) :
     initSI pa xa (g.exp pb) (g.exp xb) = respSI (g.exp pa) (g.exp xa) pb xb := by
-  simp only [initSI, respSI, hmqvK_comm]
+  simp only [initSI, respSI, hmqvK_sym]
 
 /-- A session of the initiator, which accepts it only if neither the peer's long-term key nor the
 HMQV key is the unit. -/
 @[rocq_alias cryptis.examples.hmqv.init_session]
 def initSession (si : SessInfo) : Prop :=
-  ∃ pa xa Pb Xb, si = initSI pa xa Pb Xb ∧ G.ofTerm Pb ≠ 1 ∧ si.secret ≠ 1
+  ∃ pa xa Pb Xb, si = initSI pa xa Pb Xb ∧ Pb ≠ Term.gone ∧ si.secret ≠ Term.gone
 
 /-- A session of the responder, which accepts it only if neither the peer's long-term key nor the
 HMQV key is the unit. -/
 @[rocq_alias cryptis.examples.hmqv.resp_session]
 def respSession (si : SessInfo) : Prop :=
-  ∃ Pa Xa pb xb, si = respSI Pa Xa pb xb ∧ G.ofTerm Pa ≠ 1 ∧ si.secret ≠ 1
+  ∃ Pa Xa pb xb, si = respSI Pa Xa pb xb ∧ Pa ≠ Term.gone ∧ si.secret ≠ Term.gone
 
 /-- A session of the role `rl`. -/
 @[rocq_alias cryptis.examples.hmqv.session_of]
@@ -136,30 +147,41 @@ def sessionOf : Role → SessInfo → Prop
 @[rocq_alias cryptis.examples.hmqv.init_session_vetted]
 theorem initSession_initSI (pa xa pb : Nonce) (Xb : Term) :
     initSession (initSI pa xa (g.exp pb) Xb) :=
-  ⟨pa, xa, _, Xb, rfl, ofTerm_exp_ne_one isProd_g _, hmqvK_ne_one isExp_g isProd_g⟩
+  ⟨pa, xa, _, Xb, rfl, exp_g_ne_gone pb, hmqvK_ne_unit isDh_g⟩
 
 @[rocq_alias cryptis.examples.hmqv.resp_session_vetted]
 theorem respSession_respSI (pa : Nonce) (Xa : Term) (pb xb : Nonce) :
     respSession (respSI (g.exp pa) Xa pb xb) :=
-  ⟨_, Xa, pb, xb, rfl, ofTerm_exp_ne_one isProd_g _, hmqvK_ne_one isExp_g isProd_g⟩
+  ⟨_, Xa, pb, xb, rfl, exp_g_ne_gone pa, hmqvK_ne_unit isDh_g⟩
 
-#rocq_ignore cryptis.examples.hmqv.init_si_inj "Inlined in sessionOf_key_inj"
-#rocq_ignore cryptis.examples.hmqv.resp_si_inj "Inlined in sessionOf_key_inj"
-
-/-- A session that a role can build is determined by its key. -/
-@[rocq_alias cryptis.examples.hmqv.session_of_key_inj]
-theorem sessionOf_key_inj {rl : Role} {si₁ si₂ : SessInfo} (h₁ : sessionOf rl si₁)
-    (h₂ : sessionOf rl si₂) (h : si₁.key = si₂.key) : si₁ = si₂ := by
+/-- The key of a session determines the share of the party that built it. -/
+@[rocq_alias cryptis.examples.hmqv.session_of_key_share]
+theorem sessionOf_key_share {rl : Role} {si₁ si₂ : SessInfo} (h₁ : sessionOf rl si₁)
+    (h₂ : sessionOf rl si₂) (h : si₁.key = si₂.key) : si₁.shareOf rl = si₂.shareOf rl := by
   have hs := SessInfo.secret_eq_of_key_eq h
   cases rl
   · obtain ⟨_, _, _, _, rfl, hP, hK⟩ := h₁
     obtain ⟨_, _, _, _, rfl, hP', -⟩ := h₂
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj isExp_g isProd_g init_ne_resp hP hP' hK hs
+    obtain ⟨_, rfl, _⟩ := hmqvK_inj isDh_g init_ne_resp hP hP' hK hs
     rfl
   · obtain ⟨_, _, _, _, rfl, hP, hK⟩ := h₁
     obtain ⟨_, _, _, _, rfl, hP', -⟩ := h₂
-    obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj isExp_g isProd_g init_ne_resp.symm hP hP' hK hs
+    obtain ⟨_, rfl, _⟩ := hmqvK_inj isDh_g init_ne_resp.symm hP hP' hK hs
     rfl
+
+/-- With a vetted initiator long-term key, the key of a responder's session determines the
+session. -/
+@[rocq_alias cryptis.examples.hmqv.resp_si_inj_vetted]
+theorem respSI_inj_vetted {pa : Nonce} {Xa : Term} {pb xb : Nonce} {si : SessInfo}
+    (hsi : respSession si) (h : (respSI (g.exp pa) Xa pb xb).key = si.key) :
+    respSI (g.exp pa) Xa pb xb = si := by
+  obtain ⟨Pa', Xa', pb', xb', rfl, hP', -⟩ := hsi
+  have hs := SessInfo.secret_eq_of_key_eq h
+  obtain ⟨rfl, rfl, hP⟩ :=
+    hmqvK_inj isDh_g init_ne_resp.symm (exp_g_ne_gone pa) hP' (hmqvK_ne_unit isDh_g) hs
+  subst hP
+  obtain ⟨_, _, _, rfl⟩ := hmqvK_inj_vetted isDh_g init_ne_resp.symm hs
+  rfl
 
 /-- The ghost state of HMQV, without its ghost name. -/
 @[rocq_alias cryptis.examples.hmqv.hmqvGpreS]
@@ -206,13 +228,13 @@ theorem minted_hashResult (c : String) (t : Term) :
   (minted_hash _).trans (minted_tag _ _)
 
 theorem minted_coe_key_iff (si : SessInfo) :
-    minted (GF := GF) si.key ⊣⊢ minted ↑si.secret := by
+    minted (GF := GF) si.key ⊣⊢ minted si.secret := by
   rw [SessInfo.key, (minted_coe_key _).to_eq, (minted_hashResult _ _).to_eq,
     minted_ofList_singleton]
   exact .rfl
 
 @[rocq_alias cryptis.examples.hmqv.minted_si_key]
-theorem minted_key (si : SessInfo) : minted (GF := GF) ↑si.secret -∗ minted si.key :=
+theorem minted_key (si : SessInfo) : minted (GF := GF) si.secret -∗ minted si.key :=
   entails_wand (minted_coe_key_iff si).mpr
 
 @[rocq_alias cryptis.examples.hmqv.wp_session_key]
@@ -293,7 +315,7 @@ theorem isPublic_g : ⊢ isPublic (GF := GF) g := true_intro.trans (isPublic_int
 theorem isPublic_of_hmqvKey (p : Nonce) : hmqvKey (GF := GF) p -∗ isPublic (g.exp p) := by
   unfold hmqvKey
   iintro ⟨#Hm, #He⟩
-  iapply isPublic_dh_share isExp_g isProd_g rfl $$ [] Hm He
+  iapply isPublic_dh_share isDh_g rfl $$ [] Hm He
   iapply isPublic_g
 
 @[rocq_alias cryptis.examples.hmqv.wp_mk_lt_key]
@@ -312,7 +334,9 @@ theorem wp_mkLtKey :
   · iintro %x
     iapply (bigSepFinset_singleton _).mpr
     iintro !>
-    rw [(minted_exp isExp_g isProd_g _).to_eq]
+    have hnz : toFrac (x : Term) ≠ 0 := by
+      rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _
+    rw [(minted_exp isDh_g hnz).to_eq]
     isplit
     · iintro #H
       isplit
@@ -369,7 +393,7 @@ theorem hmqvReady_alloc (si : SessInfo) (rl : Role) :
 end Ready
 
 @[rocq_alias cryptis.examples.hmqv.public_si_key]
-theorem isPublic_key (si : SessInfo) : isPublic (GF := GF) ↑si.secret -∗ isPublic si.key := by
+theorem isPublic_key (si : SessInfo) : isPublic (GF := GF) si.secret -∗ isPublic si.key := by
   iintro #H
   rw [SessInfo.key, (isPublic_coe_key _).to_eq, hashResult, (isPublic_hash _).to_eq,
     (isPublic_tag _ _).to_eq, isPublic_ofList_singleton]
@@ -394,7 +418,9 @@ theorem wp_mkEphemeral (Ψ : Val → IProp GF) :
   · iintro %x
     iapply (bigSepFinset_singleton _).mpr
     iintro !>
-    rw [(minted_exp isExp_g isProd_g _).to_eq]
+    have hnz : toFrac (x : Term) ≠ 0 := by
+      rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _
+    rw [(minted_exp isDh_g hnz).to_eq]
     isplit
     · iintro #H
       isplit
@@ -419,7 +445,7 @@ theorem wp_mkEphemeral (Ψ : Val → IProp GF) :
     with ⟨Hcomp, -⟩
   iapply HΨ $$ %x Heph [] Hready Husage Hcomp Htok
   unfold hmqvEphemeral hmqvKey
-  iapply isPublic_dh_share isExp_g isProd_g rfl $$ [] Hm He
+  iapply isPublic_dh_share isDh_g rfl $$ [] Hm He
   iapply isPublic_g
 
 /-! ### Sessions -/
@@ -439,13 +465,13 @@ abbrev compromised (rl : Role) (si : SessInfo) : IProp GF :=
 
 /-- The private key behind `P`, if `P` is honest, leaked. -/
 @[rocq_alias cryptis.examples.hmqv.leaked]
-abbrev leaked (P : Term) : IProp GF :=
+noncomputable abbrev leaked (P : Term) : IProp GF :=
   iprop(∀ p : Nonce, ⌜P = g.exp p⌝ → hmqvKey p → ◇ isPublic (p : Term))
 
 /-- The confidentiality of the key of `si` from the point of view of `rl`. The second later of
 the last disjunct comes from finding the release condition through the usage of the session. -/
 @[rocq_alias cryptis.examples.hmqv.session]
-abbrev session (ρ : SessInfo → IProp GF) (rl : Role) (si : SessInfo) : IProp GF :=
+noncomputable abbrev session (ρ : SessInfo → IProp GF) (rl : Role) (si : SessInfo) : IProp GF :=
   iprop(minted si.key ∗ □ (▷ □ ρ si → isPublic si.key) ∗
     (compromised rl si ∗ isPublic si.key ∗ □ leaked (si.staticOf rl.swap) ∨
       □ (¬ compromised rl si) ∗ □ (isPublic si.key → ▷ ▷ □ ρ si)))
@@ -504,14 +530,14 @@ the responder used for its peer is not the unit, so the HMQV key binds it (`hmqv
 @[rocq_alias cryptis.examples.hmqv.m2_pred]
 noncomputable abbrev m2Pred (t : Term) : IProp GF :=
   iprop(∃ (Pa Xa : Term) (pb xb : Nonce) (N : Namespace),
-    ⌜t = Spec.ofList [↑(respSI Pa Xa pb xb).secret, ofNamespace N]⌝ ∗ ⌜G.ofTerm Pa ≠ 1⌝ ∗
+    ⌜t = Spec.ofList [(respSI Pa Xa pb xb).secret, ofNamespace N]⌝ ∗ ⌜Pa ≠ Term.gone⌝ ∗
     hmqvKey pb ∗ hmqvEphemeral xb ∗ usage (g.exp xb) N ∗ hmqvReady N (respSI Pa Xa pb xb) .init)
 
 /-- The authenticator of the initiator. -/
 @[rocq_alias cryptis.examples.hmqv.m3_pred]
 noncomputable abbrev m3Pred (t : Term) : IProp GF :=
   iprop(∃ (pa xa : Nonce) (Pb Xb : Term) (N : Namespace),
-    ⌜t = Spec.ofList [↑(initSI pa xa Pb Xb).secret, ofNamespace N]⌝ ∗ ⌜G.ofTerm Pb ≠ 1⌝ ∗
+    ⌜t = Spec.ofList [(initSI pa xa Pb Xb).secret, ofNamespace N]⌝ ∗ ⌜Pb ≠ Term.gone⌝ ∗
     hmqvKey pa ∗ hmqvEphemeral xa ∗ hmqvReady N (initSI pa xa Pb Xb) .resp)
 
 /-- The hash of the key: released sessions publish their key through it. -/
@@ -519,7 +545,7 @@ noncomputable abbrev m3Pred (t : Term) : IProp GF :=
 noncomputable abbrev keyPred (t : Term) : IProp GF :=
   iprop(∃ (si : SessInfo) (N : Namespace) (φ : SessInfo → Role → IProp GF)
       (ρ : SessInfo → IProp GF),
-    ⌜t = Spec.ofList [↑si.secret]⌝ ∗ ⌜respSession si⌝ ∗ usage si.respShare N ∗
+    ⌜t = Spec.ofList [si.secret]⌝ ∗ ⌜respSession si⌝ ∗ usage si.respShare N ∗
       hmqvPred N φ ρ ∗ □ ρ si)
 
 /-- The hash predicates of the protocol. -/
@@ -574,7 +600,7 @@ theorem honest_session (N : Namespace) (φ : SessInfo → Role → IProp GF)
     rw [SessInfo.key, (isPublic_coe_key _).to_eq, hashResult]
     icases isPublic_hash_elim $$ Hpred Hpk with (#Hp | ⟨-, #Hrel⟩)
     · rw [isPublic_ofList_singleton]
-      icases isPublic_hmqvK_honest isExp_g isProd_g init_ne_resp.symm $$ Hpb Hxb Hpa Hxa Hp with
+      icases isPublic_hmqvK_honest hmqvN g "resp" "init" pb xb pa xa isDh_g init_ne_resp.symm $$ Hpb Hxb Hpa Hxa Hp with
         (⟨-, #H⟩ | ⟨-, #H⟩)
       · ihave Hf : ▷ False $$ []
         · iapply Hsxb $$ H
@@ -588,7 +614,8 @@ theorem honest_session (N : Namespace) (φ : SessInfo → Role → IProp GF)
         iexact Hf
     · inext
       icases Hrel with ⟨%si', %N', %φ', %ρ', %e, %ss', #Huse', #Hφ', #Hr⟩
-      obtain rfl := sessionOf_key_inj (rl := .resp) ss ss' (by simp [SessInfo.key, e])
+      obtain rfl := respSI_inj_vetted (pa := pa) (Xa := g.exp xa) (pb := pb) (xb := xb) ss'
+        (by simp [SessInfo.key, e])
       icases termMeta_agree $$ Huse Huse' with %rfl
       icases hmqvPred_agree $$ Hφ Hφ' with ⟨-, #Heq⟩
       ispecialize Heq $$ %(respSI (g.exp pa) (g.exp xa) pb xb)

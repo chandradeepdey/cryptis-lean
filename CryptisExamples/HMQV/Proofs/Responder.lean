@@ -52,8 +52,8 @@ variable [HmqvGS GF]
 
 /-- What the responder keeps between its two messages. -/
 @[rocq_alias cryptis.examples.hmqv.resp_state]
-abbrev respState (N : Namespace) (Pa Xa : Term) (pb xb : Nonce) : IProp GF :=
-  iprop(⌜G.ofTerm Pa ≠ 1⌝ ∗ ⌜(respSI Pa Xa pb xb).secret ≠ 1⌝ ∗ hmqvEphemeral xb ∗
+noncomputable abbrev respState (N : Namespace) (Pa Xa : Term) (pb xb : Nonce) : IProp GF :=
+  iprop(⌜Pa ≠ Term.gone⌝ ∗ ⌜(respSI Pa Xa pb xb).secret ≠ Term.gone⌝ ∗ hmqvEphemeral xb ∗
     usage (g.exp xb) N ∗ termToken (g.exp xb) ↑(hmqvN.@"ready") ∗
     termToken (g.exp xb) ↑(hmqvN.@"compromised"))
 
@@ -80,7 +80,7 @@ theorem wp_responderAccept (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace)
       hl(&responderAccept &c &(encode (pb : Term)) &(encode (g.exp pb)) &(encode Xa) &(encode Pa)
         &(encode (ofNamespace N)))
     {{ (r : Option Term), RET encode r;
-      ⌜r = none⌝ ∗ R ∨ ∃ xb : Nonce, ⌜r = some ↑(respSI Pa Xa pb xb).secret⌝ ∗
+      ⌜r = none⌝ ∗ R ∨ ∃ xb : Nonce, ⌜r = some (respSI Pa Xa pb xb).secret⌝ ∗
         respState N Pa Xa pb xb ∗ ψ (respSI Pa Xa pb xb) }} := by
   iintro %Ψ ⟨#Hc, #Hctx, ⟨#Hm2, -, -⟩, #Hφ, #HPa, #HXa, #Hpb, Hhook⟩ Hpost
   ihave ⟨#Hmpb, -⟩ := Hpb
@@ -89,7 +89,6 @@ theorem wp_responderAccept (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace)
   wp_pures
   wp_eq_term eP
   · protocol_failure
-  replace eP : G.ofTerm Pa ≠ 1 := mt (congrArg ProdGroup.toTerm) eP
   wp_pures
   wp_apply wp_mkEphemeral $$ Hctx with %xb #Hephxb #HXb Hready Huse Hcomp HtokXb
   ihave ⟨⟨#Hmxb, -⟩, -⟩ := Hephxb
@@ -100,7 +99,6 @@ theorem wp_responderAccept (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace)
   wp_pures
   wp_eq_term nσ
   · protocol_failure
-  replace nσ := mt (congrArg ProdGroup.toTerm) nσ
   icases Hhook with ⟨-, Hhook⟩
   imod Hhook $$ %xb HtokXb with ⟨Hgift, Hψ⟩
   imod hmqvReady_alloc (respSI Pa Xa pb xb) .init $$ Hφ Hgift with #Hreadyb
@@ -150,7 +148,7 @@ theorem wp_responderFinish (c : Val) (Pa Xa : Term) (pb xb : Nonce) (N : Namespa
     (φ : SessInfo → Role → IProp GF) (ρ : SessInfo → IProp GF) :
     {{ channel c ∗ cryptisCtx ∗ hmqvCtx ∗ hmqvPred N φ ρ ∗ isPublic Pa ∗ isPublic Xa ∗
         hmqvKey pb ∗ respState N Pa Xa pb xb }}
-      hl(&responderFinish &c &(encode (↑(respSI Pa Xa pb xb).secret : Term))
+      hl(&responderFinish &c &(encode (respSI Pa Xa pb xb).secret)
         &(encode (ofNamespace N)))
     {{ (r : Option Term), RET encode r;
       ⌜r = none⌝ ∨ ⌜r = some ↑(respSI Pa Xa pb xb).key⌝ ∗ session ρ .resp (respSI Pa Xa pb xb) ∗
@@ -200,7 +198,8 @@ theorem wp_responderFinish (c : Val) (Pa Xa : Term) (pb xb : Nonce) (N : Namespa
           iframe Hcomp Hpk
           iintro !> %pa %e #Hpa
           subst e
-          icases isPublic_hmqvK_forged isExp_g isProd_g init_ne_resp.symm $$ Hpb Hxb Hpa Hσ with
+          icases isPublic_hmqvK_forged hmqvN g "resp" "init" pb xb pa (g.exp pb) (g.exp xb) Xa
+            isDh_g init_ne_resp.symm $$ Hpb Hxb Hpa Hσ with
             (#H | ⟨-, #Hx⟩)
           · imodintro
             iexact H
@@ -213,7 +212,7 @@ theorem wp_responderFinish (c : Val) (Pa Xa : Term) (pb xb : Nonce) (N : Namespa
       obtain ⟨eσ, rfl⟩ : hmqvK hmqvN "resp" "init" pb xb (g.exp pb) (g.exp xb) Pa Xa =
           hmqvK hmqvN "init" "resp" pa xa (g.exp pa) (g.exp xa) Pb' Xb' ∧ N = N' := by
         simpa [Spec.ofList_inj] using e
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isExp_g isProd_g init_ne_resp.symm nPa nPb' nσ eσ
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isDh_g init_ne_resp.symm nPa nPb' nσ eσ
       imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
       imod Hreadya $$ %φ %ρ Hφ Hready with Hres
       rw [initSI_eq_respSI]

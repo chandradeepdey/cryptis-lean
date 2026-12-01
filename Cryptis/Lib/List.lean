@@ -1,5 +1,6 @@
 module
 
+public import Mathlib.Data.List.Dedup
 public import Cryptis.Lib.Encode
 public import Cryptis.Lib.Ord
 public import Cryptis.Lib.TwpTactics
@@ -192,6 +193,22 @@ def foldrList : Val := hl_val%
       let tail := snd(p);
       f head (loop f seed tail)
     | none() => seed
+
+/-- Replicate an element `n` times (empty for `n ≤ 0`). -/
+@[rocq_alias cryptis.replicate_list]
+def replicateList : Val := hl_val%
+  rec loop n x :=
+    if n ≤ #0 then none() else some((x, loop (n - #1) x))
+
+/-- Remove duplicate elements from a list, keeping the last occurrence of each. -/
+@[rocq_alias cryptis.remove_dups_list]
+def removeDupsList : Val := hl_val%
+  rec loop eq l :=
+    match l with
+    | none() => none()
+    | some(p) =>
+      let t := loop eq (snd(p));
+      if &memList eq (fst(p)) (snd(p)) then t else some((fst(p), t))
 
 /-- Insert an element into a list sorted by `le`. -/
 @[rocq_alias cryptis.insert_sorted]
@@ -656,5 +673,55 @@ theorem twp_leqList [Ord α] [Std.LawfulEqOrd α] [DecidableEq α] (feq fle : Va
         twp_pures
       · twp_apply ih _ (fun x hx => hfle x (List.mem_cons_of_mem _ hx)) $$ [//] HΦ
       · twp_apply hfle x₁ List.mem_cons_self $$ [//] HΦ
+
+@[rocq_alias cryptis.twp_replicate_list]
+theorem twp_replicateList (n : Int) (x : α) (Ψ : Val → IProp GF) :
+    Ψ (encode (List.replicate n.toNat x)) ⊢
+      WP hl(&replicateList #n &(encode x)) @ s; E [{ Ψ }] := by
+  have hk : ∀ (k : Nat) (n : Int) (Ψ : Val → IProp GF), n.toNat = k →
+      Ψ (encode (List.replicate k x)) ⊢ WP hl(&replicateList #n &(encode x)) @ s; E [{ Ψ }] := by
+    intro k
+    induction k with
+    | zero =>
+      intro n Ψ hn
+      iintro HΨ
+      twp_rec; twp_pures
+      have hle : decide (n ≤ 0) = true := decide_eq_true (by omega)
+      simp only [hle]; twp_pures
+      simp only [List.replicate_zero, encode_nil] at *
+      iexact HΨ
+    | succ k ih =>
+      intro n Ψ hn
+      iintro HΨ
+      twp_rec; twp_pures
+      have hle : decide (n ≤ 0) = false := decide_eq_false (by omega)
+      simp only [hle]; twp_pures
+      twp_apply (ih (n - 1) _ (by omega))
+      twp_pures
+      simp only [List.replicate_succ, encode_cons]
+      iexact HΨ
+  exact hk n.toNat n Ψ rfl
+
+@[rocq_alias cryptis.twp_remove_dups_list]
+theorem twp_removeDupsList [DecidableEq α] (eqImpl : Val) (l : List α)
+    (heq : ∀ x y : α, [{ True }] hl(&eqImpl &(encode x) &(encode y)) @ s; E
+      [{ RET hl_val(#(decide (x = y))); True }]) :
+    [{ True }] hl(&removeDupsList &eqImpl &(encode l)) @ s; E
+      [{ RET encode l.dedup; True }] := by
+  induction l with
+  | nil =>
+    iintro %Φ - HΦ
+    twp_rec; simp only [encode_nil, List.dedup_nil]; twp_pures; iapply HΦ $$ [//]
+  | cons x l ih =>
+    iintro %Φ - HΦ
+    twp_rec; simp only [encode_cons]; twp_pures
+    twp_apply ih $$ [//] with -
+    twp_pures
+    twp_apply twp_memList eqImpl x l heq $$ [//] with -
+    by_cases h : x ∈ l
+    · simp only [h, decide_true]; twp_pures
+      rw [List.dedup_cons_of_mem h]; iapply HΦ $$ [//]
+    · simp only [h, decide_false]; twp_pures
+      rw [List.dedup_cons_of_notMem h, encode_cons]; iapply HΦ $$ [//]
 
 end Cryptis

@@ -13,7 +13,7 @@ every term on the channel stays public. -/
 
 namespace Cryptis
 
-open Iris Iris.BI Iris.HeapLang Iris.ProofMode ProgramLogic Term.ProdGroup
+open Iris Iris.BI Iris.HeapLang Iris.ProofMode ProgramLogic Term
 
 namespace HL
 
@@ -90,6 +90,19 @@ def addMul : Val := hl_val%
 @[rocq_alias cryptis.add_inv]
 def addInv : Val := hl_val% λ c, let t := &recv c; &send c (&tinv t)
 
+/-- Send the zero of scalar sums. -/
+@[rocq_alias cryptis.add_add_unit]
+def addAddUnit : Val := hl_val% λ c, &send c (&tzero #())
+
+/-- Add two received terms. -/
+@[rocq_alias cryptis.add_add]
+def addAdd : Val := hl_val%
+  λ c, let t1 := &recv c; let t2 := &recv c; &send c (&tadd t1 t2)
+
+/-- Negate a received term. -/
+@[rocq_alias cryptis.add_opp]
+def addOpp : Val := hl_val% λ c, let t := &recv c; &send c (&topp t)
+
 /-- Send the unit of group products. -/
 @[rocq_alias cryptis.add_gmul_unit]
 def addGMulUnit : Val := hl_val% λ c, &send c (&tgone #())
@@ -109,8 +122,9 @@ def initAttacker : Val := hl_val%
   rec loop c :=
     fork(
       &addInt c; &addPair c; &addProj c; &addNonce c; &addKeys c; &addSeal c; &addOpen c;
-      &addHash c; &addExp c; &addMulUnit c; &addMul c; &addInv c; &addGMulUnit c; &addGMul c;
-      &addGInv c; loop c)
+      &addHash c; &addExp c; &addMulUnit c; &addMul c; &addInv c;
+      &addAddUnit c; &addAdd c; &addOpp c;
+      &addGMulUnit c; &addGMul c; &addGInv c; loop c)
 
 /-- A channel with an attacker on it. -/
 @[rocq_alias cryptis.init_network]
@@ -263,7 +277,18 @@ theorem wp_addOpen (c : Val) :
     simp only [encode_some]
     wp_pures
     iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-    · iapply isPublic_opened h $$ H₁ H₂
+    · cases t₂ with
+      | sealed k m =>
+        simp only [Spec.opened] at h
+        cases hk : Spec.openKey k with
+        | none => simp [hk] at h
+        | some k' =>
+          simp only [hk] at h
+          split at h
+          · rename_i heq; injection heq with heq; injection h with ht; subst heq; subst ht
+            iapply isPublic_open hk $$ H₂ H₁
+          · cases h
+      | _ => simp [Spec.opened] at h
     · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_hash]
@@ -289,9 +314,9 @@ theorem wp_addExp (c : Val) :
   wp_pures
   wp_apply wp_recv $$ Hc with %t₂ #H₂
   wp_pures
-  wp_apply wp_texp (Term.E.ofTerm t₂) (Term.G.ofTerm t₁)
+  wp_apply wp_texp ⟨t₂⟩ ⟨t₁⟩
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply isPublic_coe_smul $$ H₁ H₂
+  · rw [G.coe_smul]; iapply isPublic_exp $$ H₁ H₂
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_mul_unit]
@@ -301,7 +326,7 @@ theorem wp_addMulUnit (c : Val) :
   wp_rec
   wp_apply wp_tone
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply isPublic_coe_one
+  · rw [E.coe_one]; iapply isPublic_one
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_mul]
@@ -313,9 +338,9 @@ theorem wp_addMul (c : Val) :
   wp_pures
   wp_apply wp_recv $$ Hc with %t₂ #H₂
   wp_pures
-  wp_apply wp_tmul (Term.E.ofTerm t₁) (Term.E.ofTerm t₂)
+  wp_apply wp_tmul ⟨t₁⟩ ⟨t₂⟩
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply isPublic_coe_mul $$ H₁ H₂
+  · rw [E.coe_mul]; iapply isPublic_mul $$ H₁ H₂
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_inv]
@@ -325,9 +350,45 @@ theorem wp_addInv (c : Val) :
   wp_rec
   wp_apply wp_recv $$ Hc with %t #Ht
   wp_pures
-  wp_apply wp_tinv (Term.E.ofTerm t)
+  wp_apply wp_tinv ⟨t⟩
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply (isPublic_coe_inv (Term.E.ofTerm t)).mpr $$ Ht
+  · rw [E.coe_inv]; iapply (isPublic_inv t).mpr $$ Ht
+  · iapply HΦ $$ [//]
+
+@[rocq_alias cryptis.wp_add_add_unit]
+theorem wp_addAddUnit (c : Val) :
+    {{ channel c }} hl(&addAddUnit &c) {{ RET hl_val(#()); True }} := by
+  iintro %Φ #Hc HΦ
+  wp_rec
+  wp_apply wp_tzero
+  iapply wp_send_of_isPublic $$ Hc [] [HΦ]
+  · rw [E.coe_zero]; iapply isPublic_zero
+  · iapply HΦ $$ [//]
+
+@[rocq_alias cryptis.wp_add_add]
+theorem wp_addAdd (c : Val) :
+    {{ channel c }} hl(&addAdd &c) {{ RET hl_val(#()); True }} := by
+  iintro %Φ #Hc HΦ
+  wp_rec
+  wp_apply wp_recv $$ Hc with %t₁ #H₁
+  wp_pures
+  wp_apply wp_recv $$ Hc with %t₂ #H₂
+  wp_pures
+  wp_apply wp_tadd ⟨t₁⟩ ⟨t₂⟩
+  iapply wp_send_of_isPublic $$ Hc [] [HΦ]
+  · rw [E.coe_add]; iapply isPublic_add $$ H₁ H₂
+  · iapply HΦ $$ [//]
+
+@[rocq_alias cryptis.wp_add_opp]
+theorem wp_addOpp (c : Val) :
+    {{ channel c }} hl(&addOpp &c) {{ RET hl_val(#()); True }} := by
+  iintro %Φ #Hc HΦ
+  wp_rec
+  wp_apply wp_recv $$ Hc with %t #Ht
+  wp_pures
+  wp_apply wp_topp ⟨t⟩
+  iapply wp_send_of_isPublic $$ Hc [] [HΦ]
+  · rw [E.coe_neg]; iapply (isPublic_opp t).mpr $$ Ht
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_gmul_unit]
@@ -337,7 +398,7 @@ theorem wp_addGMulUnit (c : Val) :
   wp_rec
   wp_apply wp_tgone
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply isPublic_coe_one
+  · rw [G.coe_one]; iapply isPublic_gone
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_gmul]
@@ -349,9 +410,9 @@ theorem wp_addGMul (c : Val) :
   wp_pures
   wp_apply wp_recv $$ Hc with %t₂ #H₂
   wp_pures
-  wp_apply wp_tgmul (Term.G.ofTerm t₁) (Term.G.ofTerm t₂)
+  wp_apply wp_tgmul ⟨t₁⟩ ⟨t₂⟩
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply isPublic_coe_mul $$ H₁ H₂
+  · rw [G.coe_mul]; iapply isPublic_gmul $$ H₁ H₂
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_add_ginv]
@@ -361,9 +422,9 @@ theorem wp_addGInv (c : Val) :
   wp_rec
   wp_apply wp_recv $$ Hc with %t #Ht
   wp_pures
-  wp_apply wp_tginv (Term.G.ofTerm t)
+  wp_apply wp_tginv ⟨t⟩
   iapply wp_send_of_isPublic $$ Hc [] [HΦ]
-  · iapply (isPublic_coe_inv (Term.G.ofTerm t)).mpr $$ Ht
+  · rw [G.coe_inv]; iapply (isPublic_ginv t).mpr $$ Ht
   · iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_init_attacker]
@@ -398,6 +459,12 @@ theorem wp_initAttacker (c : Val) :
   wp_apply wp_addMul $$ Hc with -
   wp_pures
   wp_apply wp_addInv $$ Hc with -
+  wp_pures
+  wp_apply wp_addAddUnit $$ Hc with -
+  wp_pures
+  wp_apply wp_addAdd $$ Hc with -
+  wp_pures
+  wp_apply wp_addOpp $$ Hc with -
   wp_pures
   wp_apply wp_addGMulUnit $$ Hc with -
   wp_pures

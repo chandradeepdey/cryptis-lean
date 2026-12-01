@@ -2,7 +2,14 @@ module
 
 public import Cryptis.Lib.Ord
 public import Cryptis.Lib.ListSort
+public import Cryptis.Lib.Fold
+public import Cryptis.Lib.MSet
+public import Cryptis.Lib.FFun
 public import Cryptis.Lib.SMS
+public import Cryptis.Lib.Poly
+public import Cryptis.Lib.Frac
+public import Cryptis.Lib.Vec
+public import Cryptis.Lib.PolyRestrict
 public import Cryptis.Lib
 public import Cryptis.Lib.SavedProp
 public import Cryptis.Lib.GMeta
@@ -13,7 +20,6 @@ public import Cryptis.Core.Minted
 public import Cryptis.Core.TermMeta
 public import Cryptis.Core.Public
 public import Cryptis.Role
-public import Cryptis.Lib.EExp
 public import Cryptis.Lib.GenAdequacy
 public import Cryptis.Lib.Adequacy
 public import Cryptis.Logic

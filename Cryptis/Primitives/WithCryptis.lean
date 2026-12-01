@@ -16,7 +16,7 @@ published; a fresh key is a secret, which stays private until its owner decides 
 
 namespace Cryptis
 
-open Iris Iris.BI Iris.HeapLang Iris.ProofMode ProgramLogic Term.ProdGroup BigSepFinset
+open Iris Iris.BI Iris.HeapLang Iris.ProofMode ProgramLogic Term BigSepFinset
 
 namespace HL
 
@@ -214,7 +214,7 @@ attribute [local instance_reducible, local instance] CryptisGS.tlock
 
 /-- `c` is a channel: it sends public terms and receives public terms. -/
 @[rocq_alias cryptis.channel]
-def channel (c : Val) : IProp GF :=
+noncomputable def channel (c : Val) : IProp GF :=
   iprop(∃ sf rf : Val, ⌜c = hl_val((&sf, &rf))⌝ ∗
     □ (∀ (t : Term) (Ψ : Val → IProp GF), isPublic t -∗ Ψ hl_val(#()) -∗
       WP hl(&sf &(encode t)) {{ Ψ }}) ∗
@@ -227,7 +227,7 @@ instance channel_persistent (c : Val) : Persistent (channel (GF := GF) c) := by
 
 /-- The invariant of a channel: the list of terms sent so far, all of them public. -/
 @[rocq_alias cryptis.chan_inv]
-def chanInv (c : Loc) : IProp GF :=
+noncomputable def chanInv (c : Loc) : IProp GF :=
   iprop(∃ ts : List Term, c ↦ some (encode ts) ∗ [∗list] t ∈ ts, isPublic t)
 
 namespace HL
@@ -337,7 +337,7 @@ theorem twp_mkNonce_gen (P : Nonce → IProp GF) (Q : Term → IProp GF) (Ψ : V
   simp only [Term.encode_nonce]
   iapply Hpost $$ %⟨l⟩ Hm Hp He [] HΦ
   iintro !> %t
-  rw [(expPred_inv (f := Term.E.ofTerm (Term.nonce ⟨l⟩)) rfl t).to_eq]
+  rw [Term.E.coe_inv, Term.E.val_ofTerm, (expPred_inv (t := Term.nonce ⟨l⟩) rfl t).to_eq]
   isplit <;> iintro H <;> iexact H
 
 @[rocq_alias cryptis.wp_mk_nonce_gen]
@@ -528,8 +528,8 @@ private theorem twp_mkKey (F : Functionality) (Ψ : Val → IProp GF) :
   twp_pures
   twp_rec
   twp_pures
-  rw [← Term.encode_key, ← Key.toTerm_mk]
-  iapply Hpost $$ [] [Hpend] Htok
+  rw [← Term.encode_key, show encode (Term.key F.keyType ↑a) = encode (Key.mk (F := F) ↑a) from rfl]
+  iapply Hpost $$ %⟨a⟩ [] [Hpend] Htok
   · iapply (minted_coe_key ⟨a⟩).mpr $$ Hm
   · iapply secret_of_isPublic_seed γ (isPublic_coe_key ⟨a⟩) $$ Hp Hpend
 

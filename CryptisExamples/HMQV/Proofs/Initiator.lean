@@ -52,7 +52,6 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
   wp_pures
   wp_eq_term eP
   · protocol_failure
-  replace eP : G.ofTerm Pb ≠ 1 := mt (congrArg ProdGroup.toTerm) eP
   wp_pures
   wp_apply wp_mkEphemeral $$ Hctx with %xa #Hephxa #HXa Hready - Hcomp HtokXa
   ihave ⟨⟨#Hmxa, -⟩, #Hsxa⟩ := Hephxa
@@ -80,7 +79,6 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
   wp_pures
   wp_eq_term nσ
   · protocol_failure
-  replace nσ := mt (congrArg ProdGroup.toTerm) nσ
   wp_pures
   wp_list
   wp_apply wp_tagHash
@@ -112,7 +110,8 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
           iframe Hcomp Hpk
           iintro !> %pb %e #Hpb
           subst e
-          icases isPublic_hmqvK_forged isExp_g isProd_g init_ne_resp $$ Hpa Hxa Hpb Hσ with
+          icases isPublic_hmqvK_forged hmqvN g "init" "resp" pa xa pb (g.exp pa) (g.exp xa) Xb
+            isDh_g init_ne_resp $$ Hpa Hxa Hpb Hσ with
             (#H | ⟨-, #Hx⟩)
           · imodintro
             iexact H
@@ -125,7 +124,7 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
       obtain ⟨eσ, rfl⟩ : hmqvK hmqvN "init" "resp" pa xa (g.exp pa) (g.exp xa) Pb Xb =
           hmqvK hmqvN "resp" "init" pb xb (g.exp pb) (g.exp xb) Pa' Xa' ∧ N = N' := by
         simpa [Spec.ofList_inj] using e
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isExp_g isProd_g init_ne_resp eP nPa' nσ eσ
+      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isDh_g init_ne_resp eP nPa' nσ eσ
       rw [initSI_eq_respSI]
       imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
       imod Hreadyb $$ %φ %ρ Hφ Hready with Hres

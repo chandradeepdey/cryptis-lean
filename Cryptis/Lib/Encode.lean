@@ -61,9 +61,9 @@ instance : Encode (α × β) := ⟨fun p => hl_val((&(encode p.1), &(encode p.2)
 
 @[simp] theorem encode_none : encode (none : Option α) = hl_val(none()) := rfl
 
-@[simp] theorem encode_nil : encode ([] : List α) = hl_val(none()) := rfl
+@[simp, rocq_alias cryptis.repr_nil] theorem encode_nil : encode ([] : List α) = hl_val(none()) := rfl
 
-@[simp] theorem encode_cons (x : α) (xs : List α) :
+@[simp, rocq_alias cryptis.repr_cons] theorem encode_cons (x : α) (xs : List α) :
     encode (x :: xs) = hl_val(some((&(encode x), &(encode xs)))) := rfl
 
 #rocq_ignore cryptis.repr_listE "The simp lemmas `encode_nil` and `encode_cons`."

@@ -15,6 +15,12 @@ namespace Cryptis
 
 open Iris Iris.BI Iris.ProgramLogic OFE Language Language.Notation
 
+local stepindex Nat
+
+local instance : OFE CoPset := OFE.ofDiscrete _
+local instance {Expr State Obs Val : Type _} [Language Expr State Obs Val] : OFE Expr :=
+  OFE.ofDiscrete _
+
 variable {Expr State Obs Val : Type _} [Language Expr State Obs Val]
 
 /-- A step of a thread that makes no observation, discarding the threads it forks. -/
@@ -32,13 +38,11 @@ def runsUntil (E : CoPset) (e : Expr) (Φ : Val → IProp GF) : IProp GF := ipro
   ∀ σ ns obs nt, stateInterp σ ns obs nt ={E}=∗ ∃ (v : Val), ∃ σ' ns' obs' nt',
     ⌜Relation.ReflTransGen ThreadStep (e, σ) ((v : Expr), σ')⌝ ∗ stateInterp σ' ns' obs' nt' ∗ Φ v
 
-local instance : OFE CoPset := OFE.ofDiscrete _
-local instance : OFE Expr := OFE.ofDiscrete _
-local instance : OFE Val := OFE.ofDiscrete _
-
 @[rocq_alias cryptis.runs_until_proper]
 instance runsUntil_ne :
-    NonExpansive fun x : twp.Internal.Args Expr Val GF => runsUntil x.1 x.2.1 x.2.2 where
+    NonExpansive (fun x : twp.Internal.Args Expr Val GF =>
+      runsUntil (Expr := Expr) (State := State) (Obs := Obs) (Val := Val)
+        (hlc := hlc) (GF := GF) x.1 x.2.1 x.2.2) where
   ne _ := fun ⟨E₁, e₁, Φ₁⟩ ⟨E₂, e₂, Φ₂⟩ ⟨hE, he, hΦ⟩ => by
     obtain rfl := show E₁ = E₂ from hE
     obtain rfl := show e₁ = e₂ from he

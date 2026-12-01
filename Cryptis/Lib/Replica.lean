@@ -12,6 +12,7 @@ server that is spent on its first connection with the client. Until then, the se
 initial value `a₀`. The ghost state of a replica is Iris-Lean's `GhostVarG`. -/
 
 @[expose] public section
+noncomputable section
 
 namespace Cryptis
 

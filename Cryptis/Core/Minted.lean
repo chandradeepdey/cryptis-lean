@@ -16,7 +16,7 @@ term. -/
 @[expose] public section
 namespace Cryptis
 
-open Iris Iris.BI Iris.HeapLang Term Term.ProdGroup BigSepMultiset BigSepFinset
+open Iris Iris.BI Iris.HeapLang Term BigSepMultiset BigSepFinset
 
 variable {GF : BundledGFunctors} {hlc : HasLC} [HeapLangGS hlc GF]
 local bi (IProp GF)
@@ -34,7 +34,7 @@ instance minted_persistent (t : Term) : Persistent (minted (GF := GF) t) := by
 instance minted_timeless (t : Term) : Timeless (minted (GF := GF) t) := by
   unfold minted; infer_instance
 
-variable {o : TermOpN} {t t₁ t₂ k : Term} {s : SMS Term}
+variable {t t₁ t₂ k : Term}
 
 theorem minted_eq_forall (t : Term) :
     minted (GF := GF) t ⊣⊢ ∀ a, ⌜a ∈ t.nonces⌝ → metaInfo a.loc (nroot.@"minted") () :=
@@ -57,14 +57,10 @@ theorem minted_iff_forall {p : Term → Prop} (h : ∀ a, a ∈ t.nonces ↔ ∃
     obtain ⟨u, hu, hau⟩ := (h a).mp ha
     iapply H $$ %u %hu %a %hau
 
-theorem minted_iff_bigSep (h : t.nonces = s.elements.toFinset.biUnion nonces) :
-    minted (GF := GF) t ⊣⊢ [∗multiset] u ∈ s.elements, minted u :=
-  (minted_iff_forall fun a => by simp [h]).trans bigSepMultiset_forall.symm
-
 @[rocq_alias cryptis.subterm_minted]
 theorem Term.Subterm.minted (h : t₁.Subterm t₂) :
     Cryptis.minted (GF := GF) t₂ -∗ Cryptis.minted t₁ :=
-  entails_wand (minted_mono h.nonces_subset)
+  entails_wand (minted_mono (nonces_subset_of_subterm h))
 
 @[rocq_alias cryptis.minted_TInt]
 theorem minted_int (n : Int) : minted (GF := GF) (int n) ⊣⊢ True := by
@@ -98,65 +94,75 @@ theorem minted_sealed (k t : Term) : minted (GF := GF) (sealed k t) ⊣⊢ minte
 theorem minted_hash (t : Term) : minted (GF := GF) (hash t) ⊣⊢ minted t := by
   simp [minted]
 
-@[rocq_alias cryptis.minted_TInv, rocq_alias cryptis.minted_TGInv]
-theorem minted_coe_inv (a : ProdGroup o) : minted (GF := GF) ↑a⁻¹ ⊣⊢ minted ↑a := by
+@[rocq_alias cryptis.minted_TZero]
+theorem minted_zero : minted (GF := GF) zero ⊣⊢ True := by
+  rw [minted, nonces_zero]
+  exact bigSepFinset_empty.trans true_emp.symm
+
+@[rocq_alias cryptis.minted_TOne]
+theorem minted_one : minted (GF := GF) one ⊣⊢ True := by
+  rw [minted, nonces_one]
+  exact bigSepFinset_empty.trans true_emp.symm
+
+@[rocq_alias cryptis.minted_TGOne]
+theorem minted_gone : minted (GF := GF) gone ⊣⊢ True := by
+  rw [minted, nonces_gone]
+  exact bigSepFinset_empty.trans true_emp.symm
+
+@[rocq_alias cryptis.minted_TOpp]
+theorem minted_opp (t : Term) : minted (GF := GF) (opp t) ⊣⊢ minted t := by
   simp [minted]
 
-@[rocq_alias cryptis.minted_TMul, rocq_alias cryptis.minted_TGMul]
-theorem minted_prod (hs : ∀ u ∈ s, u.isProd o = false) :
-    minted (GF := GF) (prod o s) ⊣⊢ [∗multiset] u ∈ s.elements, minted u :=
-  minted_iff_bigSep (nonces_prod hs)
+@[rocq_alias cryptis.minted_TInv]
+theorem minted_inv (t : Term) : minted (GF := GF) (inv t) ⊣⊢ minted t := by
+  simp [minted]
 
-@[rocq_alias cryptis.minted_factors, rocq_alias cryptis.minted_gfactors]
-theorem minted_factors (o : TermOpN) (t : Term) :
-    minted (GF := GF) t ⊣⊢ [∗multiset] u ∈ (t.factors o).elements, minted u :=
-  minted_iff_bigSep (nonces_eq_biUnion_factors o t)
+@[rocq_alias cryptis.minted_TGInv]
+theorem minted_ginv (t : Term) : minted (GF := GF) (ginv t) ⊣⊢ minted t := by
+  simp [minted]
 
-@[rocq_alias cryptis.minted_base_exps]
-theorem minted_base_exps (t : Term) :
-    minted (GF := GF) t ⊣⊢ minted t.base ∧ [∗multiset] u ∈ t.exps.elements, minted u :=
-  (minted_iff_forall (p := fun u => u = t.base ∨ u ∈ t.exps.elements) fun a => by
-    simp [nonces_eq_base_union_exps t]).trans <|
-    (forall_pure_or_imp _ _ _).trans (and_congr (forall_pure_eq_imp _ _) bigSepMultiset_forall.symm)
-
-@[rocq_alias cryptis.all_minted_TMul, rocq_alias cryptis.all_minted_TGMul]
-theorem minted_prod_intro (o : TermOpN) (s : SMS Term) :
-    ([∗multiset] u ∈ s.elements, minted u) ⊢ minted (GF := GF) (prod o s) := by
-  simp only [bigSepMultiset_forall.to_eq, (minted_eq_forall _).to_eq]
-  iintro #H %a %ha
-  obtain ⟨u, hu, hau⟩ : ∃ u ∈ s, a ∈ u.nonces := by
-    simpa [SMS.mem_elements] using nonces_prod_subset o s ha
-  iapply H $$ %u %hu %a %hau
-
-@[rocq_alias cryptis.all_minted_TMul2, rocq_alias cryptis.all_minted_TGMul2]
-theorem minted_coe_mul_intro (a b : ProdGroup o) :
-    minted ↑a ∧ minted ↑b ⊢ minted (GF := GF) ↑(a * b) := by
-  refine .trans ?_ (bigSepMultiset_forall.2.trans (minted_prod_intro o _))
-  iintro #H %u %hu
-  rcases SMS.mem_or_mem_of_mem_add hu with h | h <;> rw [SMS.mem_singleton.mp h]
-  · icases H with ⟨H, -⟩; iexact H
-  · icases H with ⟨-, H⟩; iexact H
-
-@[rocq_alias cryptis.minted_TExp]
-theorem minted_exp (hx : t₁.isExp = false) (hg : t₁.isProd .gmul = false) (t₂ : Term) :
-    minted (GF := GF) (t₁.exp t₂) ⊣⊢ minted t₁ ∧ minted t₂ :=
-  (minted_iff_forall (p := fun u => u = t₁ ∨ u ∈ (t₂.factors .mul).elements) fun a => by
-    simp [nonces_exp hx hg]).trans <|
-    (forall_pure_or_imp _ _ _).trans <| and_congr (forall_pure_eq_imp _ _) <|
-      bigSepMultiset_forall.symm.trans (minted_factors .mul t₂).symm
-
-theorem minted_exp_intro (t₁ t₂ : Term) :
-    minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) (t₁.exp t₂) := by
+private theorem minted_of_subset_union (h : t.nonces ⊆ t₁.nonces ∪ t₂.nonces) :
+    minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) t := by
   simp only [(minted_eq_forall _).to_eq]
   iintro #H %a %ha
-  rcases Finset.mem_union.mp (nonces_exp_subset t₁ t₂ ha) with h | h
-  · icases H with ⟨H, -⟩; iapply H $$ %a %h
-  · icases H with ⟨-, H⟩; iapply H $$ %a %h
+  rcases Finset.mem_union.mp (h ha) with h₁ | h₂
+  · icases H with ⟨H, -⟩; iapply H $$ %a %h₁
+  · icases H with ⟨-, H⟩; iapply H $$ %a %h₂
+
+@[rocq_alias cryptis.all_minted_TSum]
+theorem minted_add_intro (t₁ t₂ : Term) : minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) (add t₁ t₂) :=
+  minted_of_subset_union (nonces_add_subset t₁ t₂)
+
+@[rocq_alias cryptis.all_minted_TMul]
+theorem minted_mul_intro (t₁ t₂ : Term) : minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) (mul t₁ t₂) :=
+  minted_of_subset_union (nonces_mul_subset t₁ t₂)
+
+@[rocq_alias cryptis.all_minted_TGMul]
+theorem minted_gmul_intro (t₁ t₂ : Term) : minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) (gmul t₁ t₂) :=
+  minted_of_subset_union (nonces_gmul_subset t₁ t₂)
 
 @[rocq_alias cryptis.all_minted_TExp]
-theorem minted_coe_smul_intro (a : E) (g : G) :
-    minted ↑g ∧ minted ↑a ⊢ minted (GF := GF) ↑(a • g) :=
-  minted_exp_intro ↑g ↑a
+theorem minted_exp_intro (t₁ t₂ : Term) : minted t₁ ∧ minted t₂ ⊢ minted (GF := GF) (t₁.exp t₂) :=
+  minted_of_subset_union (nonces_exp_subset t₁ t₂)
+
+@[rocq_alias cryptis.minted_atoms]
+theorem minted_atoms (t : Term) :
+    minted (GF := GF) t ⊣⊢ [∗finset] u ∈ t.atoms, minted u :=
+  (minted_iff_forall fun a => by simp [nonces_eq_biUnion_atoms t]).trans bigSepFinset_forall.symm
+
+@[rocq_alias cryptis.minted_TExp]
+theorem minted_exp (hd : t₁.isDh = false) (hz : toFrac t₂ ≠ 0) :
+    minted (GF := GF) (t₁.exp t₂) ⊣⊢ minted t₁ ∧ minted t₂ :=
+  minted_iff_and (nonces_exp hd hz)
+
+@[rocq_alias cryptis.minted_dh]
+theorem minted_dh {k t : Term} (hne : toFrac (log k t) ≠ 0) :
+    minted (GF := GF) t ⊢ minted k ∧ ∀ x, ⌜x ∈ Frac.vars (toFrac (log k t))⌝ → minted x := by
+  iintro #H
+  isplit
+  · iapply (Subterm.of_log_ne_zero hne).minted $$ H
+  · iintro %x %hx
+    iapply (Subterm.of_mem_atoms_log (mem_atoms_iff.mpr hx)).minted $$ H
 
 @[rocq_alias cryptis.minted_nonces_of_term]
 theorem minted_iff_nonces (t : Term) :
@@ -170,18 +176,15 @@ theorem minted_ofList (ts : List Term) :
   | nil => exact (minted_int 0).trans true_emp
   | cons t ts ih => exact (minted_pair _ _).trans <| (and_congr .rfl ih).trans persistent_and_sep
 
-/-! The next three equations rewrite the mintedness of a list literal into a conjunction, with
-`simp only` or `rw`. -/
-
 theorem minted_ofList_nil : minted (GF := GF) (Spec.ofList []) = iprop(True) :=
   (minted_int 0).to_eq
 
 theorem minted_ofList_singleton (t : Term) : minted (GF := GF) (Spec.ofList [t]) = minted t :=
   ((minted_pair _ _).trans <| (and_congr .rfl (minted_int 0)).trans and_true).to_eq
 
-theorem minted_ofList_cons_cons (t t' : Term) (ts : List Term) :
-    minted (GF := GF) (Spec.ofList (t :: t' :: ts)) =
-      iprop(minted t ∧ minted (Spec.ofList (t' :: ts))) :=
+theorem minted_ofList_cons_cons (t₁ t₂ : Term) (ts : List Term) :
+    minted (GF := GF) (Spec.ofList (t₁ :: t₂ :: ts)) =
+      iprop(minted t₁ ∧ minted (Spec.ofList (t₂ :: ts))) :=
   (minted_pair _ _).to_eq
 
 @[rocq_alias cryptis.minted_to_list]
@@ -192,7 +195,7 @@ theorem minted_of_toList_eq_some {ts : List Term} (h : Spec.toList t = some ts) 
 
 @[rocq_alias cryptis.minted_Tag]
 theorem minted_ofNamespace (N : Namespace) : ⊢ minted (GF := GF) (ofNamespace N) :=
-  true_intro.trans (minted_int _).mpr
+  true_emp.2.trans (minted_int _).2
 
 @[rocq_alias cryptis.minted_tag]
 theorem minted_tag (N : Namespace) (t : Term) :
@@ -200,12 +203,27 @@ theorem minted_tag (N : Namespace) (t : Term) :
   simp [minted, Spec.tag, ofNamespace]
 
 @[rocq_alias cryptis.minted_pkey]
-theorem minted_pkey (k : Term) : minted (GF := GF) (Spec.pkey k) ⊣⊢ minted k := by
-  rcases k with _ | _ | _ | ⟨_ | _ | _ | _ | _, _⟩ <;> simp [Spec.pkey, minted]
+theorem minted_pkey (t : Term) : minted (GF := GF) (Spec.pkey t) ⊣⊢ minted t := by
+  cases t with
+  | key kt _ => cases kt <;> simp [Spec.pkey, minted]
+  | _ => simp [Spec.pkey]
 
 @[rocq_alias cryptis.minted_aenc, rocq_alias cryptis.minted_senc,
   rocq_alias cryptis.minted_sign]
 theorem minted_coe_key {F : Functionality} (k : Key F) : minted (GF := GF) k ⊣⊢ minted k.seed :=
   minted_key _ _
+
+@[rocq_alias cryptis.minted_skey]
+theorem minted_skey (t : Term) : minted (GF := GF) (Spec.skey t) ⊣⊢ minted t := by
+  cases t with
+  | key kt _ => cases kt <;> simp [Spec.skey, minted]
+  | _ => simp [Spec.skey]
+
+@[rocq_alias cryptis.minted_open_key]
+theorem minted_openKey {k₁ k₂ : Term} (h : Spec.openKey k₁ = some k₂) :
+    minted (GF := GF) k₁ ⊣⊢ minted k₂ := by
+  cases k₁ with
+  | key kt t => cases kt <;> simp [Spec.openKey] at h <;> subst h <;> simp [minted]
+  | _ => simp [Spec.openKey] at h
 
 end Cryptis

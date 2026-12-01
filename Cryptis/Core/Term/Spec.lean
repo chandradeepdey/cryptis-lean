@@ -157,8 +157,8 @@ def untag (c : Term) : Term → Option Term
 @[simp, rocq_alias cryptis.Spec.is_nonce_tag]
 theorem isNonce_tag (c t : Term) : (tag c t).isNonce = false := rfl
 
-@[simp, rocq_alias cryptis.Spec.is_exp_tag]
-theorem isExp_tag (c t : Term) : (tag c t).isExp = false := rfl
+@[simp, rocq_alias cryptis.Spec.is_dh_tag]
+theorem isDh_tag (c t : Term) : (tag c t).isDh = false := rfl
 
 @[simp, rocq_alias cryptis.Spec.tag_inj]
 theorem tag_inj : tag c₁ t₁ = tag c₂ t₂ ↔ c₁ = c₂ ∧ t₁ = t₂ := by simp [tag]
@@ -234,14 +234,14 @@ theorem tsize_lt_ofList (h : t ∈ ts) : t.tsize < (ofList ts).tsize := by
   | nil => simp at h
   | cons t' ts ih =>
     rcases List.mem_cons.mp h with rfl | h
-    · simp; omega
+    · simp
     · simp; have := ih h; omega
 
 @[simp, rocq_alias cryptis.Spec.is_nonce_of_list]
 theorem isNonce_ofList (ts : List Term) : (ofList ts).isNonce = false := by cases ts <;> rfl
 
-@[simp, rocq_alias cryptis.Spec.is_exp_of_list]
-theorem isExp_ofList (ts : List Term) : (ofList ts).isExp = false := by cases ts <;> rfl
+@[simp, rocq_alias cryptis.Spec.is_dh_of_list]
+theorem isDh_ofList (ts : List Term) : (ofList ts).isDh = false := by cases ts <;> rfl
 
 @[simp, rocq_alias cryptis.Spec.of_listK]
 theorem toList_ofList (ts : List Term) : toList (ofList ts) = some ts := by

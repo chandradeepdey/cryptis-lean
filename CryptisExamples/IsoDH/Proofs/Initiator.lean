@@ -23,7 +23,7 @@ local bi (IProp GF)
 /-- The secrecy of the exponent `a` of the initiator: compromise makes it public, and so does the
 release of the session, once the share of the responder is known. -/
 @[rocq_alias cryptis.examples.iso_dh.init_secrecy]
-abbrev initSecrecy (ρ : SessInfo → IProp GF) (skI skR : Key .sign) (a : Nonce) : IProp GF :=
+noncomputable abbrev initSecrecy (ρ : SessInfo → IProp GF) (skI skR : Key .sign) (a : Nonce) : IProp GF :=
   iprop(termMeta ((int 0).exp a) (isoDHN.@"compromised") true ∨
     ∃ gb, termMeta ((int 0).exp a) (isoDHN.@"resp_share") gb ∗
       ρ ⟨skI, skR, (int 0).exp a, gb, gb.exp a⟩)
@@ -50,8 +50,7 @@ theorem wp_initiator (c : Val) (skI skR : Key .sign) (N : Namespace)
         iprop(⌜r = some ↑si.key⌝ ∗ session ρ .init si ∗ ψ si ∗
           (compromised .init si ∨ φ si .init)) }} := by
   iintro %Ψ ⟨#Hc, #Hctx, ⟨#H2, #H3⟩, #HNφ, #HmI, #HmR, Hhook⟩ Hpost
-  have hx : (int 0).isExp = false := rfl
-  have hg : (int 0).isProd .gmul = false := rfl
+  have gD : (int 0).isDh = false := rfl
   ihave #Hg : isPublic (int 0) $$ []
   · iapply (isPublic_int 0).mpr; itrivial
   ihave #HpI := (isPublic_pkey_sign skI).mpr $$ HmI
@@ -65,7 +64,8 @@ theorem wp_initiator (c : Val) (skI skR : Key .sign) (N : Namespace)
   · iintro %t %ht
     simp at ht
   · iintro %a
-    rw [(bigSepFinset_singleton _).to_eq, (minted_exp hx hg _).to_eq, (minted_int 0).to_eq]
+    have hnz : toFrac (a : Term) ≠ 0 := by rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _
+    rw [(bigSepFinset_singleton _).to_eq, (minted_exp gD hnz).to_eq, (minted_int 0).to_eq]
     iintro !>
     isplit
     · iintro #H; isplit; itrivial; iexact H
@@ -83,7 +83,7 @@ theorem wp_initiator (c : Val) (skI skR : Key .sign) (N : Namespace)
   wp_pures
   wp_list
   wp_term_of_list
-  ihave #Hpga := isPublic_dh_share hx hg rfl $$ Hg Hma Hapred
+  ihave #Hpga := isPublic_dh_share gD rfl $$ Hg Hma Hapred
   wp_pures
   wp_apply HL.wp_send $$ Hc []
   · simp only [isPublic_ofList_cons_cons, isPublic_ofList_singleton]
@@ -176,7 +176,11 @@ theorem wp_initiator (c : Val) (skI skR : Key .sign) (N : Namespace)
     simp only [Spec.ofList_inj, List.cons.injEq, Key.pkey_injective.eq_iff,
       ofNamespace_inj, _root_.and_true] at e
     obtain ⟨rfl, rfl, rfl, rfl⟩ := e
-    rw [exp_right_comm (int 0) (a : Term) (b : Term)]
+    rw [show ((int 0).exp a).exp b = ((int 0).exp b).exp a from by
+      apply Term.preVec_injective; simp only [Term.preVec_exp]
+      change (b : Term).preFrac • (a : Term).preFrac • (int 0).preVec =
+        (a : Term).preFrac • (b : Term).preFrac • (int 0).preVec
+      rw [← mul_smul, ← mul_smul, _root_.mul_comm]]
     imod termMeta_set false Std.LawfulSet.subset_refl $$ HcompTok with #Hnc
     ihave #Hnc' : □ (compromised .init si → False) $$ [#]
     · unfold compromised
@@ -215,8 +219,11 @@ theorem wp_initiator (c : Val) (skI skR : Key .sign) (N : Namespace)
     · unfold SessInfo.key
       simp only [(isPublic_coe_key _).to_eq, isPublic_ofList_cons_cons, isPublic_ofList_singleton]
       iintro !> ⟨-, -, -, -, #Hpgab⟩
-      iapply isPublic_dh_secret_elim hx hg rfl rfl iprop(▷ □ ρ si) $$ Hsb' Hpredb Hsa' Hapred
-      rw [← exp_exp]
+      iapply isPublic_dh_secret_elim gD rfl rfl iprop(▷ □ ρ si) $$ Hsb' Hpredb Hsa' Hapred
+      have hmul : (int 0).exp ((b : Term).mul a) = ((int 0).exp b).exp a := by
+        apply Term.preVec_injective; simp only [Term.preVec_exp, Term.preFrac_mul]
+        rw [_root_.mul_comm]; exact mul_smul (a : Term).preFrac (b : Term).preFrac (int 0).preVec
+      rw [hmul]
       iexact Hpgab
     unfold isoDHReady
     imod Hready $$ %φ %ρ HNφ HreadyTok with Hφ

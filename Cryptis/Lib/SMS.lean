@@ -6,6 +6,7 @@ public import Mathlib.Algebra.Order.BigOperators.Group.Multiset
 public import Mathlib.Data.Finset.Max
 public import Mathlib.Data.Multiset.Bind
 public import Mathlib.Data.Multiset.Filter
+public import Cryptis.Lib.MSet
 public import Iris.Init
 
 /-! Signed multisets: the free abelian group on a type `T`.
@@ -763,6 +764,111 @@ theorem bind_eq_sum (f : T → SMS U) (s : SMS T) : s.bind f = s.sum f := by
   | sub x s ih => simp [ih]
 
 end Prod
+
+/-! ### Evaluation -/
+
+section Eval
+
+variable {T U : Type _} [Ord T] [Std.TransOrd T] [Std.LawfulEqOrd T]
+
+/-- Evaluate a signed multiset in a group-like structure, sending `{x}` to `f x` on the nose. -/
+@[rocq_alias cryptis.SMS.eval]
+def eval (op : U → U → U) (u : U) (inv : U → U) (f : T → U) (s : SMS T) : U :=
+  match MSet.toSortedList s.negPart, MSet.toSortedList s.posPart with
+  | [], _ => MSet.eval op u f s.posPart
+  | _, [] => inv (MSet.eval op u f s.negPart)
+  | _, _ => op (MSet.eval op u f s.posPart) (inv (MSet.eval op u f s.negPart))
+
+@[simp, rocq_alias cryptis.SMS.eval_empty]
+theorem eval_zero (op : U → U → U) (u : U) (inv : U → U) (f : T → U) :
+    eval op u inv f 0 = u := by
+  simp [eval]
+
+@[simp, rocq_alias cryptis.SMS.eval_singleton]
+theorem eval_singleton (op : U → U → U) (u : U) (inv : U → U) (f : T → U) (x : T) :
+    eval op u inv f {x} = f x := by
+  simp [eval]
+
+theorem eval_rel_parts {R : U → U → Prop} {op : U → U → U} {u : U} {inv : U → U}
+    (hR : Equivalence R)
+    (hproper : ∀ {a₁ a₂ b₁ b₂}, R a₁ a₂ → R b₁ b₂ → R (op a₁ b₁) (op a₂ b₂))
+    (hassoc : ∀ a b c, R (op (op a b) c) (op a (op b c)))
+    (hcomm : ∀ a b, R (op a b) (op b a))
+    (hleft : ∀ a, R (op u a) a)
+    (hrinv : ∀ a, R (op a (inv a)) u)
+    (f : T → U) (s : SMS T) :
+    R (eval op u inv f s) (op (MSet.eval op u f s.posPart) (inv (MSet.eval op u f s.negPart))) := by
+  have hright (a : U) : R (op a u) a := hR.trans (hcomm a u) (hleft a)
+  have hiu : R (inv u) u := inv_unit_rel hR hproper hassoc hcomm hleft hrinv
+  unfold eval
+  cases hn : MSet.toSortedList s.negPart with
+  | nil =>
+    have hneg : s.negPart = 0 := by rw [← MSet.coe_toSortedList s.negPart, hn]; rfl
+    rw [hneg, MSet.eval_zero]
+    exact hR.symm (hR.trans (hproper (hR.refl _) hiu) (hright _))
+  | cons y ys =>
+    cases hp : MSet.toSortedList s.posPart with
+    | nil =>
+      have hpos : s.posPart = 0 := by rw [← MSet.coe_toSortedList s.posPart, hp]; rfl
+      rw [hpos, MSet.eval_zero]
+      exact hR.symm (hleft _)
+    | cons x xs =>
+      exact hR.refl _
+
+@[rocq_alias cryptis.SMS.eval_disj_union]
+theorem eval_add [DecidableEq T] {R : U → U → Prop} {op : U → U → U} {u : U} {inv : U → U}
+    (hR : Equivalence R)
+    (hproper : ∀ {a₁ a₂ b₁ b₂}, R a₁ a₂ → R b₁ b₂ → R (op a₁ b₁) (op a₂ b₂))
+    (hproper_inv : ∀ {a₁ a₂}, R a₁ a₂ → R (inv a₁) (inv a₂))
+    (hassoc : ∀ a b c, R (op (op a b) c) (op a (op b c)))
+    (hcomm : ∀ a b, R (op a b) (op b a))
+    (hleft : ∀ a, R (op u a) a)
+    (hrinv : ∀ a, R (op a (inv a)) u)
+    (f : T → U) (s₁ s₂ : SMS T) :
+    R (eval op u inv f (s₁ + s₂)) (op (eval op u inv f s₁) (eval op u inv f s₂)) := by
+  have heval_make (P N : Multiset T) :
+      R (eval op u inv f (make P N)) (op (MSet.eval op u f P) (inv (MSet.eval op u f N))) := by
+    have hcancel : (make P N).posPart + (P ∩ N) = P := Multiset.sub_add_inter P N
+    have hcancel' : (make P N).negPart + (P ∩ N) = N := by
+      simpa only [make, Multiset.inter_comm P N] using Multiset.sub_add_inter N P
+    refine hR.trans (eval_rel_parts hR hproper hassoc hcomm hleft hrinv f (make P N)) ?_
+    refine hR.trans (hR.symm (op_cancel_rel hR hproper hassoc hcomm hleft hrinv
+      (MSet.eval op u f (make P N).posPart) (MSet.eval op u f (make P N).negPart)
+      (MSet.eval op u f (P ∩ N)))) ?_
+    have h1 := MSet.eval_add hR hproper hassoc hcomm hleft f (make P N).posPart (P ∩ N)
+    rw [hcancel] at h1
+    have h2 := MSet.eval_add hR hproper hassoc hcomm hleft f (make P N).negPart (P ∩ N)
+    rw [hcancel'] at h2
+    exact hproper (hR.symm h1) (hproper_inv (hR.symm h2))
+  have hadd : s₁ + s₂ = make (s₁.posPart + s₂.posPart) (s₁.negPart + s₂.negPart) := rfl
+  rw [hadd]
+  refine hR.trans (heval_make _ _) ?_
+  refine hR.trans (hproper (MSet.eval_add hR hproper hassoc hcomm hleft f _ _)
+    (hR.trans (hproper_inv (MSet.eval_add hR hproper hassoc hcomm hleft f _ _))
+      (inv_op_rel hR hproper hassoc hcomm hleft hrinv _ _))) ?_
+  refine hR.trans (op_interchange hR hproper hassoc hcomm _ _ _ _) ?_
+  exact hproper
+    (hR.symm (eval_rel_parts hR hproper hassoc hcomm hleft hrinv f s₁))
+    (hR.symm (eval_rel_parts hR hproper hassoc hcomm hleft hrinv f s₂))
+
+@[rocq_alias cryptis.SMS.eval_inv]
+theorem eval_neg {R : U → U → Prop} {op : U → U → U} {u : U} {inv : U → U}
+    (hR : Equivalence R)
+    (hproper : ∀ {a₁ a₂ b₁ b₂}, R a₁ a₂ → R b₁ b₂ → R (op a₁ b₁) (op a₂ b₂))
+    (hproper_inv : ∀ {a₁ a₂}, R a₁ a₂ → R (inv a₁) (inv a₂))
+    (hassoc : ∀ a b c, R (op (op a b) c) (op a (op b c)))
+    (hcomm : ∀ a b, R (op a b) (op b a))
+    (hleft : ∀ a, R (op u a) a)
+    (hrinv : ∀ a, R (op a (inv a)) u)
+    (f : T → U) (s : SMS T) :
+    R (eval op u inv f (-s)) (inv (eval op u inv f s)) := by
+  refine hR.trans (eval_rel_parts hR hproper hassoc hcomm hleft hrinv f (-s)) ?_
+  simp only [posPart_neg, negPart_neg]
+  refine hR.trans ?_ (hproper_inv (hR.symm (eval_rel_parts hR hproper hassoc hcomm hleft hrinv f s)))
+  refine hR.trans ?_ (hR.symm (inv_op_rel hR hproper hassoc hcomm hleft hrinv _ _))
+  exact hR.trans (hcomm _ _) (hproper (hR.refl _) (hR.symm (inv_inv_rel hR hproper hassoc hcomm hleft hrinv _)))
+
+end Eval
 
 end SMS
 end Cryptis

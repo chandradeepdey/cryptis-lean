@@ -187,7 +187,7 @@ instance compromised_timeless (rl : Role) (si : SessInfo) :
 /-- A session completed by `rl`: compromised, with a leaked long-term key (and a public session
 key, for the initiator), or with a key that is public exactly when the session is released. -/
 @[rocq_alias cryptis.examples.iso_dh.session]
-abbrev session (ρ : SessInfo → IProp GF) (rl : Role) (si : SessInfo) : IProp GF :=
+noncomputable abbrev session (ρ : SessInfo → IProp GF) (rl : Role) (si : SessInfo) : IProp GF :=
   iprop(minted si.key ∗ □ (▷ □ ρ si → isPublic si.key) ∗
     (compromised rl si ∗ (isPublic si.init ∨ isPublic si.resp) ∗
         (match rl with | .init => isPublic si.key | .resp => True) ∨
@@ -272,7 +272,7 @@ theorem isoDHReady_alloc (N : Namespace) (si : SessInfo) (rl : Role) :
 /-- The second message carries the share `g^b` of the responder `skR`, the usage `N` of the
 session, the condition for releasing its key, and the resources it escrows for the initiator. -/
 @[rocq_alias cryptis.examples.iso_dh.msg2_pred]
-abbrev msg2Pred (skR : Key .sign) (m2 : Term) : IProp GF :=
+noncomputable abbrev msg2Pred (skR : Key .sign) (m2 : Term) : IProp GF :=
   iprop(∃ (ga : Term) (b : Nonce) (skI : Key .sign) (N : Namespace)
       (φ : SessInfo → Role → IProp GF) (ρ : SessInfo → IProp GF),
     ⌜m2 = Spec.ofList [ga, (int 0).exp b, Spec.pkey skI, ofNamespace N]⌝ ∧
@@ -285,7 +285,7 @@ abbrev msg2Pred (skR : Key .sign) (m2 : Term) : IProp GF :=
 /-- The third message carries the share `g^a` of the initiator `skI` and, unless a long-term key
 leaked, confirms the usage, the release condition and the escrow of the initiator. -/
 @[rocq_alias cryptis.examples.iso_dh.msg3_pred]
-abbrev msg3Pred (skI : Key .sign) (m3 : Term) : IProp GF :=
+noncomputable abbrev msg3Pred (skI : Key .sign) (m3 : Term) : IProp GF :=
   iprop(∃ (a : Nonce) (gb : Term) (skR : Key .sign),
     ⌜m3 = Spec.ofList [(int 0).exp a, gb, Spec.pkey skR]⌝ ∧
     ((isPublic skI ∨ isPublic skR) ∨
@@ -297,7 +297,7 @@ abbrev msg3Pred (skI : Key .sign) (m3 : Term) : IProp GF :=
 
 /-- The message predicates of the protocol. -/
 @[rocq_alias cryptis.examples.iso_dh.iso_dh_ctx]
-abbrev isoDHCtx : IProp GF :=
+noncomputable abbrev isoDHCtx : IProp GF :=
   iprop(keyPred .sign (isoDHN.@"m2") msg2Pred ∧ keyPred .sign (isoDHN.@"m3") msg3Pred)
 
 @[rocq_alias cryptis.examples.iso_dh.iso_dh_ctx_alloc]

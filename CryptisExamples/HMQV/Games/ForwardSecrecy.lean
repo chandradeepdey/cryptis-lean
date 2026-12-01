@@ -22,6 +22,7 @@ hold.
   adequacy. -/
 
 @[expose] public section
+noncomputable section
 
 namespace CryptisExamples.HMQV.ForwardSecrecy
 

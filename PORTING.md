@@ -1,45 +1,39 @@
 # Porting Cryptis to Iris-Lean
 
 This repository ports the core library of Cryptis (the opam package `rocq-cryptis`) and three of
-its case studies, `nsl`, `iso_dh` and `hmqv` (from `rocq-cryptis-examples`), as of Cryptis
-`master` at commit `21c72bc`. Later Cryptis commits are ported by diffing against `21c72bc`. The
-session library `rocq-cryptis-session`, which is built on Actris, and the other case studies are
-not ported.
+its case studies, `nsl`, `iso_dh` and `hmqv` (along with `agreement_lib`, from
+`rocq-cryptis-examples`), as of Cryptis `master` at commit `7585622`. Later Cryptis commits are
+ported by diffing against `7585622`. The session library `rocq-cryptis-session`, which is built
+on Actris, and the other case studies are not ported.
 
-The port builds on Lean `v4.35.0` (`lean-toolchain`), Mathlib `v4.35.0` and Iris-Lean at commit
-`8293092f` (`lakefile.toml`, with the exact revisions in `lake-manifest.json`).
+The port builds on Lean `v4.36.0` (`lean-toolchain`), Mathlib `v4.36.0` and Iris-Lean at commit
+`abed948c` (`lakefile.toml`, with the exact revisions in `lake-manifest.json`).
 
 ## What Lean and Mathlib bring
 
-- **The term algebra is Mathlib algebra.** The exponents `Term.E` and the Diffie–Hellman values
-  `Term.G` are Mathlib commutative groups, and exponentiation is a group action that distributes
-  over the group product (`Core/Term/Algebra`). The group laws are Mathlib's lemmas, and `group`,
-  `abel`, `simp` and `norm_cast` normalise Diffie–Hellman expressions that Rocq rewrites step by
-  step.
-- **Extended exponents form a ring.** `EExp` is the group ring of the exponents, an integral
-  domain, and the Diffie–Hellman values form a module over it (`Lib/EExp`). The injectivity
-  arguments of HMQV are equations in this ring, solved with `ring`, `linear_combination` and
-  `mul_eq_zero` (`Lib/HMQV`).
-- **Signed multisets come for free.** Built on Mathlib's multisets, a signed multiset has a
-  canonical representation and is an additive group, so it needs neither an order on its elements
-  nor a layer of sorting and cancellation (`Lib/SMS`).
-- **One statement where Rocq has several.** The scalar and group products share one theory,
-  parametrised by the kind of product, and the three kinds of keys are one type indexed by their
-  functionality, so each pair or triple of Rocq lemmas is a single lemma.
+- **The term algebra is Mathlib algebra.** The exponents `Term.E` form a Mathlib `Field`
+  (rational functions in `FractionRing (MvPolynomial PreTerm ℤ)`) and the Diffie–Hellman values
+  `Term.G` form an `AddCommGroup` / `Module Term.E (Additive Term.G)` (`Core/Term/Algebra`).
+  Mathlib's `ring`, `field_simp`, `linear_combination`, `abel`, and `norm_cast` discharge
+  algebraic goals directly.
+- **Pure data structures sit on Mathlib.** Multisets (`Lib/MSet`), finite functions (`Lib/FFun`),
+  signed multisets (`Lib/SMS`), integer multivariate polynomials (`Lib/Poly`), rational functions
+  (`Lib/Frac`), and free vectors (`Lib/Vec`) are thin layers over Mathlib's `Multiset`, `Finsupp`,
+  `MvPolynomial`, and `FractionRing`, with canonical normal forms and UFD cancellation coming from
+  Mathlib.
+- **One statement where Rocq has several.** The three kinds of keys are one type indexed by their
+  functionality, so each triple of Rocq lemmas is a single lemma.
 - **Recursion and induction as the language provides them.** `isPublic` is defined by
   well-founded recursion on the size of terms, and Lean derives its unfolding equations
-  (`Core/Public`). Terms and pre-terms register their own induction principles, so `induction t`
-  recurses under exponentials and products. Orders and decidable equality come from core Lean's
-  lawful `Ord` and Mathlib's `LinearOrder`.
-- **Terms compute.** Equality and order on terms are decidable and the encodings into countable
-  types are computable, so `decide` and `#eval` work on concrete terms.
+  (`Core/Public`). Terms and pre-terms register their own induction principles, and orders and
+  decidable equality come from core Lean's lawful `Ord` and Mathlib's `LinearOrder`.
 - **Iris-Lean's libraries apply to Mathlib's data.** Big separating conjunctions over Mathlib's
   multisets and finite sets are Iris-Lean's own, with its lemmas and proof-mode support
   (`Upstream/Iris/BigSepMultiset`). Nonces and subterms are `Finset`s, and executions are
   Mathlib's reflexive-transitive closures.
 - **Lean's metaprogramming.** The Cryptis tactics are macros over Iris-Lean's proof mode
   (`Tactics`), Cryptis extends the HeapLang linter with its own binding forms
-  (`Lib/HeapLangLinter`), goals display the term groups as `E` and `G`, and every Rocq name
+  (`Lib/HeapLangLinter`), goals display the term algebra as `E` and `G`, and every Rocq name
   resolves to its Lean counterpart through `rocq_alias`.
 
 ## Conventions
@@ -98,61 +92,34 @@ The port builds on Lean `v4.35.0` (`lean-toolchain`), Mathlib `v4.35.0` and Iris
   `PreTerm` is a Mathlib `LinearOrder` (`LinearOrder.ofStd`), and its `DecidableEq` comes from
   this order. `PreTerm.ind` (Rocq `pre_term_ind`) is the default `induction` eliminator, with
   `∀ t ∈ ps` hypotheses for the subterm lists.
-- **Normal forms.** A product stores its factors as lists sorted by `≤`: `toLists` sorts the parts
-  of a signed multiset, and `IsCanonical` says that a pair of lists is sorted with no factor on
-  both sides. `wf` is a structurally recursive `Bool`, so `wf pt = true` is decidable and
-  proof-irrelevant. Recognisers are `Bool` functions (`isExp`, `isProd o`, …) with `_iff` lemmas.
-- **One theory for both products.** The scalar product of exponents and the group product of
-  Diffie–Hellman values share their theory, stated once for the operator `o : TermOpN`: Rocq's
-  `is_mul`/`is_gmul`, `factors`/`gfactors`, `mul_aux`/`gmul_aux`, `mul`/`gmul` and
-  `wf_factors`/`wf_gfactors` are `isProd o`, `factors o`, `prodAux o`, `prod o` and `WfFactors o`,
-  and each pair of Rocq lemmas is one Lean lemma. The HeapLang programs follow (`HL.isProd o`,
-  `HL.factors o`, `HL.prod o`).
-- **Signed multisets** (`Lib/SMS`) are pairs of disjoint Mathlib `Multiset`s. The representation
-  is canonical, so `SMS` needs no order on its elements and has no internal layer of sorting and
-  cancellation. `SMS` is an `AddCommGroup`: Rocq's `∅`, `⊎`, `inv` and `{[+ x +]}` are `0`, `+`,
-  `-` and `{x}`, and the positive and negative parts are `posPart` and `negPart`. Sorted lists
-  appear only where pre-terms store products.
-- **Terms** (`Core/Term/Base`) have the constructors `int`, `pair`, `nonce`, `key`, `sealed`,
-  `hash` and `nonFree`, the last one holding a normal pre-term for exponentials and products.
-  The smart constructors are `Term.exp b e` and `Term.prod o s` (Rocq `TExp`, `TMul`, `TGMul`).
-  `Term.ind`, which recurses under exponentials and products with the cases `int`, `pair`,
-  `nonce`, `key`, `sealed`, `hash`, `exp` and `prod`, is the default `induction` eliminator. Rocq
-  lemmas that state a whole `match` (`fold_termE`, `tsize_eq`, `subtermsE'`) are one simp lemma
-  per constructor. `LinearOrder Term` is pulled back from `PreTerm` along `unfold`.
+- **Normal forms.** A modular exponent stores a reduced rational function (`Frac PreTerm`), and a
+  Diffie–Hellman value stores a finitely supported vector (`Vec PreTerm`) mapping non-DH base
+  terms to nonzero rational exponents. `wf` checks canonicity and non-triviality, and recognisers
+  are `Bool` functions (`isMod`, `isDh`, `isFrac`, `isVec`, …).
+- **Algebraic data structures** (`Lib/MSet`, `Lib/FFun`, `Lib/SMS`, `Lib/Poly`, `Lib/Frac`,
+  `Lib/Vec`, `Lib/PolyRestrict`). Built on Mathlib's `Multiset`, `Finsupp`, `MvPolynomial α ℤ`,
+  and `FractionRing`, with canonical reduced numerator/denominator pairs (`Frac.num`, `Frac.den`)
+  and variable-restriction lemmas (`PolyRestrict`). Sorted lists appear where pre-terms and
+  HeapLang programs serialize these structures (`Primitives/MSet`, `Primitives/FFun`,
+  `Primitives/SMS`, `Primitives/PolyGcd`, `Primitives/Poly`, `Primitives/Frac`).
+- **Terms** (`Core/Term/Base`) wrap well-formed pre-terms, exposing smart constructors (`int`,
+  `pair`, `nonce`, `key`, `sealed`, `hash`, `zero`, `one`, `gone`, `add`, `opp`, `mul`, `inv`,
+  `gmul`, `ginv`, `exp`) and `LinearOrder Term` pulled back from `PreTerm` along `unfold`.
 - **Keys.** Rocq's three key records `aenc_key`, `sign_key` and `senc_key` are one structure
   `Key F`, indexed by the functionality `F` (`.aenc`, `.sign`, `.senc`). It holds the seed and
   coerces to the secret key `Term.key F.keyType seed`. Injectivity, the encoding,
   `minted_coe_key`, `isPublic_coe_key` and the predicates `aenc_pred`/`sign_pred`/`senc_pred`
   (`keyPred F`) are stated once for all `F`. Lemmas whose content depends on the functionality,
   such as the sealing rules, take `Key .aenc`, `Key .sign` or `Key .senc`.
-- **The term algebra** (`Core/Term/Algebra`). The products form groups of terms:
-  `Term.ProdGroup o` is a one-field structure around a term, coercing to `Term`, and a Mathlib
-  `CommGroup`, free on the terms that are not products of kind `o`. `Term.E` (the exponents, Rocq
-  `TMul`, `TInv`) and `Term.G` (the Diffie–Hellman group, Rocq `TGMul`, `TGInv`) are its two
-  instances, and `Term.E.ofTerm t`, `Term.G.ofTerm t` view a term as a group element.
-  Exponentiation is a `MulDistribMulAction Term.E Term.G`, so Rocq's `TExp (TExp g a) b` is
-  `↑(b • a • g)` and `TExp g (TMul {x; y})` is `↑((x * y) • g)`. A group expression inside a term
-  needs its coercion: `TPair (TExp g a) (TSeal k t)` is `.pair ↑(a • g) (.sealed k t)`. The simp
-  lemmas `ProdGroup.coe_mul`, `coe_inv`, `coe_smul`, … push the coercion down to `Term.prod` and
-  `Term.exp`, so simp normal forms are terms, and `norm_cast` lifts a goal back into the groups.
-  Lemmas about Rocq's term functions are stated on terms (`TInv t` is `prod .mul (-{t})`), and
-  those used with the group-valued HeapLang specs on coercions (`isPublic_coe_inv`). `Term`
-  itself has no group structure. `group`, `abel` (on `Additive Term.G`) and `ring` apply.
-- **Extended exponents** (`Lib/EExp`). `EExp` (Rocq `eexp`) is the group ring
-  `MonoidAlgebra ℤ Term.E`, a domain because `Term.E` has unique products; `emul` is `*`.
-  `Additive Term.G` is an `EExp`-module, so Rocq's `epow` is `•`, and `Term.log g` is a linear
-  map. Rocq's cancellation lemmas are Mathlib's ring and module theory.
-- **Diffie–Hellman and HMQV** (`Lib/DH`, `Lib/HMQV`). Shares and secrets are terms in simp normal
-  form, `g.exp a` and `g.exp (prod .mul ({a} + {b}))`, and Rocq's `[a; b] ⊆+ SMS.pos (exps t)` is
-  `{a, b} ≤ t.exps.posPart`. The HMQV base `hmqvY` and key `hmqvK` are elements of `Term.G`, so
-  the case studies use the term `↑(hmqvK …)`, and the conditions `P ≠ TGMul ∅` are
-  `G.ofTerm P ≠ 1`. The key is the scalar `hmqvS : EExp` acting on the base, so
-  `log b K = hmqvS * log b Y`, and the injectivity arguments are equations in the domain `EExp`:
-  Rocq's `hmqv_s_eq0` and `emul1_eq0` are `mul_eq_zero`, and computations with `emul` are `ring`
-  and `linear_combination`. `hmqvK_eq_one` (Rocq `hmqv_K_unit`) is an equivalence, and
-  `hmqvK_inj_counterexample` is stated existentially and also shows that the second claimed
-  long-term key is not the unit. Rocq's `ephemeral` is `hmqvEphemeral`.
+- **The term algebra** (`Core/Term/Algebra`, `Core/Term/Presentation`). `Term.E` is a Mathlib
+  `Field` and `Term.G` is a Mathlib `CommGroup` whose `Additive Term.G` is a `Module Term.E`,
+  with `Term.log b` extracting the rational exponent at base `b`. `Core/Term/Presentation`
+  constructs canonical term presentations for polynomials and rational functions.
+- **Diffie–Hellman and HMQV** (`Lib/DH`, `Lib/HMQV`). Shares and secrets are terms (`g.exp a`,
+  `hmqvK …`), with logarithms in `Frac Term`. HMQV injectivity (`hmqvK_inj`, `hmqvK_inj_vetted`,
+  `hmqvK_inj'`) compares linear coefficients in the largest hash multiplier (`frac_lin`), and
+  secrecy (`isPublic_hmqvK_*`) applies `DH.isPublic_dh_secret_inv_of_le` to surviving monomials
+  in the numerator of `toFrac (log g K)`. Rocq's `ephemeral` is `hmqvEphemeral`.
 - **Sizes, nonces and subterms.** `isPublic` and other recursions on terms use `Term.tsizeRec`
   (Rocq `term_lt_rect`). The nonces of a term are a `Finset Nonce` and its subterms a
   `Finset Term`.
@@ -296,10 +263,6 @@ Most of the workarounds are local and marked as upstream candidates.
   several `ElemG` instances in scope, as in Cryptis's ghost state, the functor has to be named:
   `iOwn_alloc (F := DFracAgree.DFracAgreeRF …)` in `Cryptis/Core/Public.lean`,
   `termOwn_alloc (F := GhostVarF A)` in `Cryptis/Lib/Replica.lean`.
-- **Missing proof-mode instances.** `iapply` and `ispecialize` do not use a hypothesis `P ↔ Q` as
-  a wand (Rocq's type class search unfolds `bi_iff`), `icases` does not split an intuitionistic
-  `[∗list]` over a list literal, and `iframe` leaves `[∗list] _ ∈ []` after framing the last
-  element of a literal. `Cryptis/Upstream/Iris/ProofModeInstances.lean` adds the instances.
 
 ### HeapLang and the WP tactics
 
@@ -368,9 +331,8 @@ Most of the workarounds are local and marked as upstream candidates.
   `namespace_map` (`NamespaceMap.lean`); substitution under `assert` (`HeapLangAssert.lean`);
   countability of products, sums and options, and along a left inverse (`Countable.lean`); the
   injectivity of `.@` (`ndot_inj`), a `solve_ndisj` tactic and `Pos.Countable Unit`
-  (`Namespaces.lean`); the proof-mode instances above (`ProofModeInstances.lean`); and BI lemmas
-  about disjunctions, pure guards, updates, later credits and big separating conjunctions
-  (`BILemmas.lean`). `twp_alloc` is in `Cryptis/Lib/TwpTactics.lean`.
+  (`Namespaces.lean`); and BI lemmas about disjunctions, pure guards, updates, later credits and
+  big separating conjunctions (`BILemmas.lean`). `twp_alloc` is in `Cryptis/Lib/TwpTactics.lean`.
 
 ### Lean
 
@@ -410,7 +372,6 @@ Cryptis.
 | `Cryptis/Upstream/Iris/HeapLangAssert.lean` | Iris-Lean (`Iris/HeapLang/ProofMode.lean`) |
 | `Cryptis/Upstream/Iris/Namespaces.lean` | Iris-Lean (`Iris/Std`) |
 | `Cryptis/Upstream/Iris/NamespaceMap.lean` | Iris-Lean (`Iris/Algebra/ReservationMap`) |
-| `Cryptis/Upstream/Iris/ProofModeInstances.lean` | Iris-Lean (`Iris/ProofMode/Instances.lean`) |
 
 These Cryptis files also hold generic code:
 
@@ -424,60 +385,73 @@ These Cryptis files also hold generic code:
 ## File map
 
 
-### Library (`rocq-cryptis`): 45 files, 16461 lines
+### Library (`rocq-cryptis`)
 
-| Rocq file | Lines | Lean module | Status |
-|---|---:|---|---|
-| `cryptis/adequacy.v` | 26 | `Cryptis.Adequacy` | ported |
-| `cryptis/core/minted.v` | 219 | `Cryptis.Core.Minted` | ported |
-| `cryptis/core/pre_term.v` | 22 | `Cryptis.Core.PreTerm` | ported; umbrella module, defines `tsize` |
-| `cryptis/core/pre_term/base.v` | 311 | `Cryptis.Core.PreTerm.Base` | ported |
-| `cryptis/core/pre_term/normalize.v` | 648 | `Cryptis.Core.PreTerm.Normalize` | ported; factor lists sorted by `LinearOrder PreTerm`; products generic over `o : TermOpN` |
-| `cryptis/core/pre_term/with_stdpp.v` | 468 | `Cryptis.Core.PreTerm.WithStdpp` | ported; `Encode` instances, computable `Pos.Countable` for nonces, key types, pre-terms (postfix encoding) |
-| `cryptis/core/public.v` | 1547 | `Cryptis.Core.Public` | ported; `public` is `isPublic` |
-| `cryptis/core/term.v` | 3 | `Cryptis.Core.Term` | ported; umbrella |
-| `cryptis/core/term/algebra.v` | 701 | `Cryptis.Core.Term.Algebra` | ported; `Term.E`/`Term.G` are Mathlib `CommGroup`s of terms, with a `MulDistribMulAction` |
-| `cryptis/core/term/base.v` | 732 | `Cryptis.Core.Term.Base` | ported; products are `Term.prod o`; `LinearOrder Term` via `unfold` |
-| `cryptis/core/term/nonces.v` | 300 | `Cryptis.Core.Term.Nonces` | ported |
-| `cryptis/core/term/repr.v` | 75 | `Cryptis.Core.Term.Encode` | ported; `Encode Term` goes through `Term.unfold` |
-| `cryptis/core/term/spec.v` | 345 | `Cryptis.Core.Term.Spec` | ported; `Tag` is `Term.ofNamespace`, `Spec.open` is `Spec.opened` |
-| `cryptis/core/term/subterms.v` | 482 | `Cryptis.Core.Term.Subterms` | ported; `subterms` is a `Finset Term` |
-| `cryptis/core/term/tsize.v` | 370 | `Cryptis.Core.Term.TSize` | ported; `term_lt_rect` is `Term.tsizeRec` |
-| `cryptis/core/term_meta.v` | 482 | `Cryptis.Core.TermMeta` | ported; ghost map keyed by `LinearOrder Term` |
-| `cryptis/cryptis.v` | 70 | `Cryptis.Logic` | ported; `CryptisGS` holds its parts as instance fields |
-| `cryptis/lib.v` | 608 | `Cryptis.Lib` | ported; umbrella; HeapLang part in `Misc`, Iris part in `BaseLogic` and `Upstream/Iris/*` |
-| `cryptis/lib/adequacy.v` | 50 | `Cryptis.Lib.Adequacy` | ported |
-| `cryptis/lib/dh.v` | 328 | `Cryptis.Lib.DH` | ported; `[a; b] ⊆+ SMS.pos (exps t)` is `{a, b} ≤ t.exps.posPart` |
-| `cryptis/lib/eexp.v` | 582 | `Cryptis.Lib.EExp` | ported; `EExp` is `MonoidAlgebra ℤ Term.E`, acting on `Additive Term.G` |
-| `cryptis/lib/gen_adequacy.v` | 72 | `Cryptis.Lib.GenAdequacy` | ported |
-| `cryptis/lib/gmeta.v` | 124 | `Cryptis.Lib.GMeta` | ported; camera is Iris-Lean's `MetaUR` |
-| `cryptis/lib/hmqv.v` | 1276 | `Cryptis.Lib.HMQV` | ported; `hmqvY`, `hmqvK` are elements of `Term.G`, `hmqvS` an `EExp`; `ephemeral` is `hmqvEphemeral`; programs in `HL` |
-| `cryptis/lib/list.v` | 624 | `Cryptis.Lib.List` | ported; total and partial specs |
-| `cryptis/lib/list_match.v` | 294 | `Cryptis.Lib.ListMatch` | ported; a closure-passing HeapLang loop |
-| `cryptis/lib/list_sort.v` | 262 | `Cryptis.Lib.ListSort` | ported; mostly aliases to core Lean |
-| `cryptis/lib/mathcomp_compat.v` | 115 | — | not ported: mathcomp/stdpp plumbing with no Lean meaning |
-| `cryptis/lib/nown.v` | 137 | `Cryptis.Lib.NOwn` | ported; generic over `ElemG GF F` |
-| `cryptis/lib/replica.v` | 173 | `Cryptis.Lib.Replica` | ported; the ghost state is Iris-Lean's `GhostVarG` |
-| `cryptis/lib/repr.v` | 46 | `Cryptis.Lib.Encode` | ported; `Repr` is `Encode` |
-| `cryptis/lib/saved_prop.v` | 113 | `Cryptis.Lib.SavedProp` | ported; on Iris-Lean's `SavedPropG`/`SavedPredG` |
-| `cryptis/lib/size_rec_pred.v` | 52 | — | not ported: `isPublic` is defined by well-founded recursion |
-| `cryptis/lib/sms.v` | 1203 | `Cryptis.Lib.SMS` | ported; pairs of disjoint Mathlib `Multiset`s |
-| `cryptis/lib/term_set.v` | 150 | `Cryptis.Lib.TermSet` | ported; programs in `HL`; membership is `memList` with `HL.eqTerm` |
-| `cryptis/primitives.v` | 2 | `Cryptis.Primitives` | ported; umbrella |
-| `cryptis/primitives/attacker.v` | 328 | `Cryptis.Primitives.Attacker` | ported |
-| `cryptis/primitives/comp.v` | 194 | `Cryptis.Primitives.Comp` | ported |
-| `cryptis/primitives/notations.v` | 20 | `Cryptis.Primitives.Notations` | ported; `guard:` and `bind:` are `hl_exp` syntax |
-| `cryptis/primitives/pre_term.v` | 871 | `Cryptis.Primitives.PreTerm` | ported; order specs state `compare` on `PreTerm`; programs on products take `o : TermOpN` |
-| `cryptis/primitives/simple.v` | 634 | `Cryptis.Primitives.Simple` | ported; `seal`/`open`/`open_key` are `sealed`/`opened`/`openKey` |
-| `cryptis/primitives/sms.v` | 98 | `Cryptis.Primitives.SMS` | ported; specified against the `SMS` encoding as sorted parts |
-| `cryptis/primitives/with_cryptis.v` | 724 | `Cryptis.Primitives.WithCryptis` | ported; decryption specs need no later credits |
-| `cryptis/role.v` | 63 | `Cryptis.Role` | ported |
-| `cryptis/tactics.v` | 517 | `Cryptis.Tactics` | ported; tactic lemmas are specs by cases, `_eq` variants are `with h` |
+| Rocq file | Lean module | Status |
+|---|---|---|
+| `cryptis/adequacy.v` | `Cryptis.Adequacy` | ported |
+| `cryptis/core/minted.v` | `Cryptis.Core.Minted` | ported |
+| `cryptis/core/pre_term.v` | `Cryptis.Core.PreTerm` | ported; umbrella module |
+| `cryptis/core/pre_term/base.v` | `Cryptis.Core.PreTerm.Base` | ported |
+| `cryptis/core/pre_term/normalize.v` | `Cryptis.Core.PreTerm.Normalize` | ported; `Frac` and `Vec` normal forms |
+| `cryptis/core/pre_term/tsize.v` | `Cryptis.Core.PreTerm.TSize` | ported |
+| `cryptis/core/pre_term/with_stdpp.v` | `Cryptis.Core.PreTerm.WithStdpp` | ported; `Encode` instances, computable `Pos.Countable` for nonces, key types, pre-terms |
+| `cryptis/core/public.v` | `Cryptis.Core.Public` | ported; `public` is `isPublic` |
+| `cryptis/core/term.v` | `Cryptis.Core.Term` | ported; umbrella |
+| `cryptis/core/term/algebra.v` | `Cryptis.Core.Term.Algebra` | ported; `Term.E` is a Mathlib `Field`, `Additive Term.G` a `Module Term.E` |
+| `cryptis/core/term/base.v` | `Cryptis.Core.Term.Base` | ported; `LinearOrder Term` via `unfold` |
+| `cryptis/core/term/nonces.v` | `Cryptis.Core.Term.Nonces` | ported |
+| `cryptis/core/term/presentation.v` | `Cryptis.Core.Term.Presentation` | ported |
+| `cryptis/core/term/repr.v` | `Cryptis.Core.Term.Encode` | ported; `Encode Term` goes through `Term.unfold` |
+| `cryptis/core/term/spec.v` | `Cryptis.Core.Term.Spec` | ported; `Tag` is `Term.ofNamespace`, `Spec.open` is `Spec.opened` |
+| `cryptis/core/term/subterms.v` | `Cryptis.Core.Term.Subterms` | ported; `subterms` is a `Finset Term` |
+| `cryptis/core/term/tsize.v` | `Cryptis.Core.Term.TSize` | ported; `term_lt_rect` is `Term.tsizeRec` |
+| `cryptis/core/term_meta.v` | `Cryptis.Core.TermMeta` | ported; ghost map keyed by `LinearOrder Term` |
+| `cryptis/cryptis.v` | `Cryptis.Logic` | ported; `CryptisGS` holds its parts as instance fields |
+| `cryptis/lib.v` | `Cryptis.Lib` | ported; umbrella; HeapLang part in `Misc`, Iris part in `BaseLogic` and `Upstream/Iris/*` |
+| `cryptis/lib/adequacy.v` | `Cryptis.Lib.Adequacy` | ported |
+| `cryptis/lib/dh.v` | `Cryptis.Lib.DH` | ported; rational-function exponent conditions |
+| `cryptis/lib/ffun.v` | `Cryptis.Lib.FFun` | ported; backed by Mathlib `Finsupp` |
+| `cryptis/lib/fold.v` | `Cryptis.Lib.Fold` | ported |
+| `cryptis/lib/frac.v` | `Cryptis.Lib.Frac` | ported; backed by Mathlib `FractionRing (MvPolynomial α ℤ)` |
+| `cryptis/lib/gen_adequacy.v` | `Cryptis.Lib.GenAdequacy` | ported |
+| `cryptis/lib/gmeta.v` | `Cryptis.Lib.GMeta` | ported; camera is Iris-Lean's `MetaUR` |
+| `cryptis/lib/hmqv.v` | `Cryptis.Lib.HMQV` | ported; `hmqvY`, `hmqvK` are `Term`s; `ephemeral` is `hmqvEphemeral`; programs in `HL` |
+| `cryptis/lib/list.v` | `Cryptis.Lib.List` | ported; total and partial specs |
+| `cryptis/lib/list_match.v` | `Cryptis.Lib.ListMatch` | ported; a closure-passing HeapLang loop |
+| `cryptis/lib/list_sort.v` | `Cryptis.Lib.ListSort` | ported; mostly aliases to core Lean |
+| `cryptis/lib/mathcomp_compat.v` | — | not ported: mathcomp/stdpp plumbing with no Lean meaning |
+| `cryptis/lib/mset.v` | `Cryptis.Lib.MSet` | ported; backed by Mathlib `Multiset` |
+| `cryptis/lib/nown.v` | `Cryptis.Lib.NOwn` | ported; generic over `ElemG GF F` |
+| `cryptis/lib/poly.v` | `Cryptis.Lib.Poly` | ported; backed by Mathlib `MvPolynomial α ℤ` |
+| `cryptis/lib/poly_restrict.v` | `Cryptis.Lib.PolyRestrict` | ported |
+| `cryptis/lib/replica.v` | `Cryptis.Lib.Replica` | ported; the ghost state is Iris-Lean's `GhostVarG` |
+| `cryptis/lib/repr.v` | `Cryptis.Lib.Encode` | ported; `Repr` is `Encode` |
+| `cryptis/lib/saved_prop.v` | `Cryptis.Lib.SavedProp` | ported; on Iris-Lean's `SavedPropG`/`SavedPredG` |
+| `cryptis/lib/size_rec_pred.v` | — | not ported: `isPublic` is defined by well-founded recursion |
+| `cryptis/lib/sms.v` | `Cryptis.Lib.SMS` | ported; pairs of disjoint Mathlib `Multiset`s |
+| `cryptis/lib/term_set.v` | `Cryptis.Lib.TermSet` | ported; programs in `HL`; membership is `memList` with `HL.eqTerm` |
+| `cryptis/lib/vec.v` | `Cryptis.Lib.Vec` | ported; backed by `α →₀ Frac α` |
+| `cryptis/primitives.v` | `Cryptis.Primitives` | ported; umbrella |
+| `cryptis/primitives/attacker.v` | `Cryptis.Primitives.Attacker` | ported |
+| `cryptis/primitives/comp.v` | `Cryptis.Primitives.Comp` | ported |
+| `cryptis/primitives/ffun.v` | `Cryptis.Primitives.FFun` | ported |
+| `cryptis/primitives/frac.v` | `Cryptis.Primitives.Frac` | ported |
+| `cryptis/primitives/mset.v` | `Cryptis.Primitives.MSet` | ported |
+| `cryptis/primitives/notations.v` | `Cryptis.Primitives.Notations` | ported; `guard:` and `bind:` are `hl_exp` syntax |
+| `cryptis/primitives/poly.v` | `Cryptis.Primitives.Poly` | ported; pure polynomial GCD in `Cryptis.Primitives.PolyGcd` |
+| `cryptis/primitives/pre_term.v` | `Cryptis.Primitives.PreTerm` | ported; order specs state `compare` on `PreTerm` |
+| `cryptis/primitives/simple.v` | `Cryptis.Primitives.Simple` | ported; `seal`/`open`/`open_key` are `sealed`/`opened`/`openKey` |
+| `cryptis/primitives/sms.v` | `Cryptis.Primitives.SMS` | ported; specified against the `SMS` encoding as sorted parts |
+| `cryptis/primitives/with_cryptis.v` | `Cryptis.Primitives.WithCryptis` | ported; decryption specs need no later credits |
+| `cryptis/role.v` | `Cryptis.Role` | ported |
+| `cryptis/tactics.v` | `Cryptis.Tactics` | ported; tactic lemmas are specs by cases, `_eq` variants are `with h` |
 
 ### Case studies (`rocq-cryptis-examples`): 79 files, 15257 lines
 
 | Rocq file | Lines | Lean module | Status |
 |---|---:|---|---|
+| `examples/agreement_lib.v` | 294 | `CryptisExamples.AgreementLib` | ported; shared ledgers, session runner, and list checks |
 | `examples/alist.v` | 5 | — | not ported: out of scope |
 | `examples/alist/impl.v` | 48 | — | not ported: out of scope |
 | `examples/alist/proofs.v` | 168 | — | not ported: out of scope |
@@ -498,7 +472,7 @@ These Cryptis files also hold generic code:
 | `examples/hmqv/games/key_independence.v` | 180 | `CryptisExamples.HMQV.Games.KeyIndependence` | ported; namespace `HMQV.KeyIndependence` |
 | `examples/hmqv/impl.v` | 92 | `CryptisExamples.HMQV.Impl` | ported; `H` is `tagHash` |
 | `examples/hmqv/proofs.v` | 1 | `CryptisExamples.HMQV.Proofs` | ported; umbrella |
-| `examples/hmqv/proofs/base.v` | 556 | `CryptisExamples.HMQV.Proofs.Base` | ported; `SessInfo.secret` is an element of `Term.G`; `HmqvGpreS` holds its `MetaGS` and saved predicates as fields |
+| `examples/hmqv/proofs/base.v` | 556 | `CryptisExamples.HMQV.Proofs.Base` | ported; `HmqvGpreS` holds its `MetaGS` and saved predicates as fields |
 | `examples/hmqv/proofs/initiator.v` | 144 | `CryptisExamples.HMQV.Proofs.Initiator` | ported |
 | `examples/hmqv/proofs/responder.v` | 213 | `CryptisExamples.HMQV.Proofs.Responder` | ported |
 | `examples/iso_dh.v` | 17 | `CryptisExamples.IsoDH` | ported; umbrella |
