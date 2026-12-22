@@ -24,12 +24,14 @@ theorem heap_twp_reflTransGen [HeapLangGpreS hlc GF] (e : Exp) (σ : State) (φ 
   refine twp_reflTransGen (hlc := hlc) (GF := GF) e σ φ 0 fun {_} => ?_
   imod genHeap_init (GF := GF) (H := HeapF) σ.heap with ⟨%γh, Hh, -⟩
   imod invHeap_init Loc _ (GF := GF) (H := HeapF) (E := ⊤) with ⟨%γi, >Hi⟩
-  imod ProphMap.init ([] : List Observation) σ.usedProphId with ⟨%γp, Hp⟩
-  let : HeapLangGS hlc GF := ⟨γh, γp, γi⟩
+  imod ProphMap.init (H := ProphMapF) ([] : List Observation) σ.usedProphId with ⟨%γp, Hp⟩
+  imod MonoNat.own_alloc (GF := GF) 0 with ⟨%γs, Hsteps, -⟩
+  let : HeapLangGS hlc GF := ⟨γh, γp, γi, inferInstance, γs⟩
   imodintro
-  iexists (fun σ _ κs _ => iprop% genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId),
-    (fun _ => 0), (fun _ => iprop(True)), heapLangInst.stateInterp_mono
-  simp only []
+  iexists (fun σ ns κs nt => stateInterp (GF := GF) σ ns κs nt),
+    (fun n => n), (fun _ => iprop(True)),
+    (heapLangInst (hlc := hlc) (GF := GF)).stateInterp_mono
+  simp only [stateInterp, steps_auth]
   ihave Hwp := (@Hwp _) $$ Hi
   iframe
 

@@ -50,10 +50,7 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
   ihave #HmPb := isPublic_minted _ $$ HPb
   wp_rec
   wp_pures
-  wp_eq_term eP
-  · protocol_failure
-  wp_pures
-  wp_apply wp_mkEphemeral $$ Hctx with %xa #Hephxa #HXa Hready - Hcomp HtokXa
+  wp_apply wp_mkEphemeral pa $$ Hctx Hmpa with %xa %hxa #Hephxa #HXa Hready - Hcomp HtokXa
   ihave ⟨⟨#Hmxa, -⟩, #Hsxa⟩ := Hephxa
   ihave ⟨#Hxa, -⟩ := Hephxa
   wp_pures
@@ -74,11 +71,10 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
   icases Hpm2 with ⟨#HXb, #HAb⟩
   ihave #HmXb := isPublic_minted _ $$ HXb
   ihave #HmXa := isPublic_minted _ $$ HXa
+  imod isPublic_den_ephemeral xa g Xb $$ Hephxa HXb with %hdena
+  have hapa : apart g pa xa Xb := ⟨hxa, hdena⟩
   wp_pures
-  wp_apply HL.wp_hmqvKE
-  wp_pures
-  wp_eq_term nσ
-  · protocol_failure
+  wp_apply wp_hmqvKE
   wp_pures
   wp_list
   wp_apply wp_tagHash
@@ -120,27 +116,57 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
             imod Hf with ⟨⟩
       · ileft
         iexact Hcomp
-    · icases Hauth with ⟨%Pa', %Xa', %pb, %xb, %N', %e, %nPa', #Hpb, #Hephxb, #Huse, #Hreadyb⟩
+    · icases Hauth with ⟨%Pa', %Xa', %pb, %xb, %N', %e, %hapb, #Hpb, #Hephxb, #Huse, #Hreadyb⟩
       obtain ⟨eσ, rfl⟩ : hmqvK hmqvN "init" "resp" pa xa (g.exp pa) (g.exp xa) Pb Xb =
           hmqvK hmqvN "resp" "init" pb xb (g.exp pb) (g.exp xb) Pa' Xa' ∧ N = N' := by
         simpa [Spec.ofList_inj] using e
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isDh_g init_ne_resp eP nPa' nσ eσ
-      rw [initSI_eq_respSI]
-      imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
-      imod Hreadyb $$ %φ %ρ Hφ Hready with Hres
-      ihave ⟨#Hrel, #Hok⟩ := honest_session N φ ρ pa pb xa xb $$ Hkey Hφ Hpa Hpb
-        Hephxa Hephxb Huse Hmk
-      imodintro
-      isplitr [Hres]
-      · unfold session
-        iframe Hmk Hrel
-        iright
-        iframe Hok
-        iintro !> #Hc
-        icases termMeta_agree $$ Hc Hncomp with %h
-        exact absurd h (by decide)
-      · iright
-        iexact Hres
+      by_cases hPb : Pb = g.exp pb
+      · subst hPb
+        have nPa := hmqvK_apart_ne_one isDh_g init_ne_resp hapb eσ
+        obtain ⟨_, rfl, rfl, rfl⟩ := hmqvK_inj_cross isDh_g init_ne_resp nPa eσ
+        rw [initSI_eq_respSI]
+        imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
+        imod Hreadyb $$ %φ %ρ Hφ Hready with Hres
+        ihave ⟨#Hrel, #Hok⟩ := honest_session N φ ρ pa pb xa xb $$ Hkey Hφ Hpa Hpb
+          Hephxa Hephxb Huse Hmk
+        imodintro
+        isplitr [Hres]
+        · unfold session
+          iframe Hmk Hrel
+          iright
+          iframe Hok
+          isplit
+          · iintro !> #Hc
+            icases termMeta_agree $$ Hc Hncomp with %h
+            exact absurd h (by decide)
+          · ipureintro
+            exact ⟨pa, xa, pb, xb, rfl⟩
+        · iright
+          iexact Hres
+      · have hnv : ¬ vetted Pb := by
+          rintro ⟨p, rfl⟩
+          have nPa := hmqvK_apart_ne_one isDh_g init_ne_resp hapb eσ
+          obtain ⟨rfl, _, _, _⟩ := hmqvK_inj_cross isDh_g init_ne_resp nPa eσ
+          exact hPb rfl
+        ihave #Hpk := isPublic_unvetted .init (initSI pa xa Pb Xb) $$ Hkey Hmk []
+        · ipureintro
+          exact ⟨pa, xa, Pb, Xb, hapa, hnv, rfl⟩
+        imod termMeta_set true Std.LawfulSet.subset_refl $$ Hcomp with #Hcomp
+        imodintro
+        isplit
+        · unfold session
+          iframe Hmk
+          isplit
+          · iintro !> -
+            iexact Hpk
+          · ileft
+            iframe Hcomp Hpk
+            iintro !> %p %e -
+            iexfalso
+            ipureintro
+            exact hnv ⟨p, e⟩
+        · ileft
+          iexact Hcomp
   imod Hsess with ⟨#Hsess, Hres⟩
   icases Hhook with ⟨-, Hhook⟩
   imod Hhook $$ %xa %Xb HtokXa with ⟨Hgift, Hψ⟩
@@ -158,7 +184,7 @@ theorem wp_initiator (c : Val) (pa : Nonce) (Pb : Term) (N : Namespace)
       iframe Hpa Hephxa Hreadya
       isplit <;> ipureintro
       · rfl
-      · exact eP
+      · exact hapa
   wp_pures
   wp_apply wp_sessionKey
   wp_pures

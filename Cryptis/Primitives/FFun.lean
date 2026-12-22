@@ -222,6 +222,14 @@ private theorem mem_consNd_iff {S : Type _} [DecidableEq S] (d : S) (k : T) (v :
   · simp [hv]
   · simp [hv]
 
+private theorem lookupList_eq_default {T S : Type _} [LinearOrder T] {d : S} {k : T}
+    {l : List (T × S)} (hne : ∀ p ∈ l, k ≠ p.1) : lookupList d k l = d := by
+  induction l with
+  | nil => rfl
+  | cons r l ih =>
+    simp only [lookupList, hne r List.mem_cons_self, ite_false]
+    exact ih fun p hp => hne p (List.mem_cons_of_mem _ hp)
+
 private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
     (d₁ : S₁) (d₂ : S₂) (f : S₁ → S₂ → S)
     (xs : List (T × S₁)) (ys : List (T × S₂))
@@ -263,7 +271,7 @@ private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
         · subst hk
           have hnot : (k, v) ∉ mergeList d₁ d₂ f [] ys := fun h => lt_irrefl k (hlt (k, v) h)
           simp only [hnot, _root_.or_false, _root_.true_and, ite_true]
-          exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h1.symm ▸ h2⟩⟩
+          grind
         · rw [hmem]; simp [hk, lookupList]
   | cons p xs ihx =>
     obtain ⟨k₁, a⟩ := p
@@ -292,7 +300,7 @@ private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
         · subst hk
           have hnot : (k, v) ∉ mergeList d₁ d₂ f xs [] := fun h => lt_irrefl k (hlt (k, v) h)
           simp only [hnot, _root_.or_false, _root_.true_and, ite_true]
-          exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h1.symm ▸ h2⟩⟩
+          grind
         · rw [hmem]; simp [hk, lookupList]
     | cons q ys ihy =>
       obtain ⟨k₂, b⟩ := q
@@ -323,7 +331,7 @@ private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
           · subst hk
             have hnot : (k, v) ∉ mergeList d₁ d₂ f xs ys := fun h => lt_irrefl k (hlt (k, v) h)
             simp only [hnot, _root_.or_false, _root_.true_and, ite_true]
-            exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h1.symm ▸ h2⟩⟩
+            grind
           · rw [hmem]; simp [hk]
       · simp only [h12, ite_false]
         by_cases hle : k₁ ≤ k₂
@@ -353,17 +361,11 @@ private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
             · subst hk
               have hnot : (k, v) ∉ mergeList d₁ d₂ f xs ((k₂, b) :: ys) :=
                 fun h => lt_irrefl k (hlt (k, v) h)
-              have hlookupY : lookupList d₂ k ys = d₂ := by
-                have hneY : ∀ p₂ ∈ ys, k ≠ p₂.1 := fun p₂ hp₂ =>
+              have hlookupY : lookupList d₂ k ys = d₂ :=
+                lookupList_eq_default fun p₂ hp₂ =>
                   ne_of_lt (lt_trans hlt12 (hys'.1 p₂.1 (List.mem_map_of_mem hp₂)))
-                clear hsort hdom hmem hlt hnot hxs hys hys' ihx ihy
-                induction ys with
-                | nil => rfl
-                | cons r ys ih =>
-                  simp only [lookupList, hneY r List.mem_cons_self, ite_false]
-                  exact ih fun p₂ hp₂ => hneY p₂ (List.mem_cons_of_mem _ hp₂)
               simp only [hnot, h12, hlookupY, _root_.or_false, _root_.true_and, ite_true, ite_false]
-              exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h1.symm ▸ h2⟩⟩
+              grind
             · rw [hmem]; simp [hk, lookupList]
         · have hlt21 : k₂ < k₁ := lt_of_not_ge hle
           simp only [hle, ite_false]
@@ -392,17 +394,11 @@ private theorem mergeList_props {S₁ S₂ S : Type _} [DecidableEq S]
             · subst hk
               have hnot : (k, v) ∉ mergeList d₁ d₂ f ((k₁, a) :: xs) ys :=
                 fun h => lt_irrefl k (hlt (k, v) h)
-              have hlookupX : lookupList d₁ k xs = d₁ := by
-                have hneX : ∀ p₁ ∈ xs, k ≠ p₁.1 := fun p₁ hp₁ =>
+              have hlookupX : lookupList d₁ k xs = d₁ :=
+                lookupList_eq_default fun p₁ hp₁ =>
                   ne_of_lt (lt_trans hlt21 (hxs.1 p₁.1 (List.mem_map_of_mem hp₁)))
-                clear hsort hdom hmem hlt hnot hxs hys hys' ihx ihy
-                induction xs with
-                | nil => rfl
-                | cons r xs ih =>
-                  simp only [lookupList, hneX r List.mem_cons_self, ite_false]
-                  exact ih fun p₁ hp₁ => hneX p₁ (List.mem_cons_of_mem _ hp₁)
               simp only [hnot, Ne.symm h12, hlookupX, _root_.or_false, _root_.true_and, ite_true, ite_false]
-              exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h1 ▸ h2⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h1.symm ▸ h2⟩⟩
+              grind
             · rw [hmem]; simp [hk, lookupList]
 
 private theorem mergeList_zipWith {S₁ S₂ S : Type _} [Zero S₁] [Zero S₂] [Zero S] [DecidableEq S]
@@ -482,24 +478,24 @@ theorem twp_ffunLookup (k : T) (m : T →₀ S) (Ψ : Val → IProp GF) :
   | nil =>
     iintro H
     simp only [encode_nil, lookupList]
-    twp_rec; twp_pures; iexact H
+    wp_rec; wp_pures; iexact H
   | cons p l ih =>
     obtain ⟨k', v⟩ := p
     simp only [encode_cons, encode_pair, lookupList]
     by_cases h : k = k'
     · simp only [h, ite_true]
       iintro H
-      twp_rec; twp_pures
-      twp_apply heqv
+      wp_rec; wp_pures
+      wp_apply heqv
       simp only [decide_true]
-      twp_pures; iexact H
+      wp_pures; iexact H
     · simp only [h, ite_false]
       iintro H
-      twp_rec; twp_pures
-      twp_apply heqv
+      wp_rec; wp_pures
+      wp_apply heqv
       simp only [h, decide_false]
-      twp_pures
-      twp_apply ih
+      wp_pures
+      wp_apply ih
       iexact H
 
 omit [LinearOrder T] [Zero S] in
@@ -512,16 +508,16 @@ theorem twp_ffunConsNd (d : S) (k : T) (v : S) (l : List (T × S)) (Ψ : Val →
   by_cases h : v = d
   · simp only [h, ite_true]
     iintro H
-    twp_rec; twp_pures
-    twp_apply heqsv
+    wp_rec; wp_pures
+    wp_apply heqsv
     simp only [decide_true]
-    twp_pures; iexact H
+    wp_pures; iexact H
   · simp only [h, ite_false, encode_cons, encode_pair]
     iintro H
-    twp_rec; twp_pures
-    twp_apply heqsv
+    wp_rec; wp_pures
+    wp_apply heqsv
     simp only [h, decide_false]
-    twp_pures; iexact H
+    wp_pures; iexact H
 
 include heqsv in
 @[rocq_alias cryptis.twp_ffun_singleton]
@@ -532,9 +528,9 @@ theorem twp_ffunSingleton (k : T) (v : S) (Ψ : Val → IProp GF) :
     rw [FFun.toSortedList_single]; rfl
   rw [FFun.encode_eq, heq]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val(none()) = encode ([] : List (T × S)) from rfl]
-  twp_apply twp_ffunConsNd eqsv heqsv
+  wp_apply twp_ffunConsNd eqsv heqsv
   iexact H
 
 include heqv heqsv in
@@ -546,23 +542,23 @@ theorem twp_ffunEq (m₁ m₂ : T →₀ S) (Ψ : Val → IProp GF) :
     decide_eq_decide.mpr ⟨fun h => by rw [h], fun h => FFun.toSortedList_injective h⟩
   rw [heq, FFun.encode_eq m₁, FFun.encode_eq m₂]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_eqList _ (FFun.toSortedList m₁) (FFun.toSortedList m₂) _ (fun p₁ _ p₂ Φ => by
+  wp_rec; wp_pures
+  wp_apply twp_eqList _ (FFun.toSortedList m₁) (FFun.toSortedList m₂) _ (fun p₁ _ p₂ Φ => by
     obtain ⟨k₁, v₁⟩ := p₁
     obtain ⟨k₂, v₂⟩ := p₂
     rw [encode_pair, encode_pair]
     iintro HΦ
-    twp_pures
-    twp_apply heqv
+    wp_pures
+    wp_apply heqv
     by_cases hk : k₁ = k₂
     · subst hk
       simp only [decide_true]
-      twp_pures
-      twp_apply heqsv
+      wp_pures
+      wp_apply heqsv
       have hv : decide (v₁ = v₂) = decide ((k₁, v₁) = (k₁, v₂)) := by simp
       rw [hv]; iexact HΦ
     · simp only [hk, decide_false]
-      twp_pures
+      wp_pures
       have hne : decide ((k₁, v₁) = (k₂, v₂)) = false := by simp [hk]
       rw [hne]; iexact HΦ)
   iexact H
@@ -590,16 +586,16 @@ private theorem twp_ffunMergeLoop (d₁ : S₁) (d₂ : S₂) (f : S₁ → S₂
     | nil =>
       simp only [encode_nil, mergeList]
       iintro H
-      twp_rec; twp_pures; iexact H
+      wp_rec; wp_pures; iexact H
     | cons q ys ihy =>
       obtain ⟨k₂, b⟩ := q
       simp only [encode_nil, encode_cons, encode_pair, mergeList]
       iintro H
-      twp_rec; twp_pures
+      wp_rec; wp_pures
       rw [show hl_val(none()) = encode ([] : List (T × S₁)) from rfl]
-      twp_apply ihy; twp_pures
-      twp_apply hfv; twp_pures
-      twp_apply hconsv
+      wp_apply ihy; wp_pures
+      wp_apply hfv; wp_pures
+      wp_apply hconsv
       iexact H
   | cons p xs ihx =>
     obtain ⟨k₁, a⟩ := p
@@ -607,11 +603,11 @@ private theorem twp_ffunMergeLoop (d₁ : S₁) (d₂ : S₂) (f : S₁ → S₂
     | nil =>
       simp only [encode_nil, encode_cons, encode_pair, mergeList]
       iintro H
-      twp_rec; twp_pures
+      wp_rec; wp_pures
       rw [show hl_val(none()) = encode ([] : List (T × S₂)) from rfl]
-      twp_apply ihx; twp_pures
-      twp_apply hfv; twp_pures
-      twp_apply hconsv
+      wp_apply ihx; wp_pures
+      wp_apply hfv; wp_pures
+      wp_apply hconsv
       iexact H
     | cons q ys ihy =>
       obtain ⟨k₂, b⟩ := q
@@ -619,13 +615,13 @@ private theorem twp_ffunMergeLoop (d₁ : S₁) (d₂ : S₂) (f : S₁ → S₂
       by_cases h12 : k₁ = k₂
       · simp only [h12, ite_true]
         iintro H
-        twp_rec; twp_pures
-        twp_apply heqv
+        wp_rec; wp_pures
+        wp_apply heqv
         simp only [decide_true]
-        twp_pures
-        twp_apply ihx; twp_pures
-        twp_apply hfv
-        twp_apply hconsv
+        wp_pures
+        wp_apply ihx; wp_pures
+        wp_apply hfv
+        wp_apply hconsv
         iexact H
       · simp only [h12, ite_false]
         by_cases hle : k₁ ≤ k₂
@@ -635,36 +631,36 @@ private theorem twp_ffunMergeLoop (d₁ : S₁) (d₂ : S₂) (f : S₁ → S₂
             · exact absurd h h12
           simp only [hle, ite_true]
           iintro H
-          twp_rec; twp_pures
-          twp_apply heqv
+          wp_rec; wp_pures
+          wp_apply heqv
           simp only [h12, decide_false]
-          twp_pures
-          twp_apply hlev
+          wp_pures
+          wp_apply hlev
           simp only [hcmp]
-          twp_pures
+          wp_pures
           rw [show hl_val(some(((&(encode k₂), &(encode b)), &(encode ys)))) =
               encode ((k₂, b) :: ys) by rw [encode_cons, encode_pair]]
-          twp_apply ihx; twp_pures
-          twp_apply hfv
-          twp_apply hconsv
+          wp_apply ihx; wp_pures
+          wp_apply hfv
+          wp_apply hconsv
           iexact H
         · have hcmp : (compare k₁ k₂).isLE = false := by
             have : k₂ < k₁ := lt_of_not_ge hle
             simp [compare_gt_iff_gt.mpr this]
           simp only [hle, ite_false]
           iintro H
-          twp_rec; twp_pures
-          twp_apply heqv
+          wp_rec; wp_pures
+          wp_apply heqv
           simp only [h12, decide_false]
-          twp_pures
-          twp_apply hlev
+          wp_pures
+          wp_apply hlev
           simp only [hcmp]
-          twp_pures
+          wp_pures
           rw [show hl_val(some(((&(encode k₁), &(encode a)), &(encode xs)))) =
               encode ((k₁, a) :: xs) by rw [encode_cons, encode_pair]]
-          twp_apply ihy; twp_pures
-          twp_apply hfv
-          twp_apply hconsv
+          wp_apply ihy; wp_pures
+          wp_apply hfv
+          wp_apply hconsv
           iexact H
 
 include heqv hlev in
@@ -679,10 +675,10 @@ theorem twp_ffunMerge_list (d₁ : S₁) (d₂ : S₂) (eqsv : Val)
       WP hl(&ffunMerge &eqv &lev &eqsv &fv &(encode d₁) &(encode d₂) &(encode xs) &(encode ys))
         @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec; twp_pures
-  twp_apply hfv; twp_pures
-  twp_apply twp_ffunMergeLoop eqv lev heqv hlev d₁ d₂ f fv _ hfv (fun k v l Φ => by
-    iintro HΦ; twp_pures; twp_apply twp_ffunConsNd eqsv heqsv; iexact HΦ)
+  wp_rec; wp_pures
+  wp_apply hfv; wp_pures
+  wp_apply twp_ffunMergeLoop eqv lev heqv hlev d₁ d₂ f fv _ hfv (fun k v l Φ => by
+    iintro HΦ; wp_pures; wp_apply twp_ffunConsNd eqsv heqsv; iexact HΦ)
   iexact H
 
 include heqv hlev in
@@ -717,16 +713,16 @@ theorem twp_ffunInsert (k : T) (v : S) (m : T →₀ S) (Ψ : Val → IProp GF) 
         @ s; E [{ Ψ }] := by
   rw [FFun.encode_eq (m.update k v), ← mergeList_update k v m, FFun.encode_eq m]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val(some(((&(encode k), some(&(encode v))), none()))) =
       encode ([(k, some v)] : List (T × Option S)) by
     rw [encode_cons, encode_nil, encode_pair, encode_some]]
   rw [show hl_val(none()) = encode (none : Option S) from rfl]
-  twp_apply twp_ffunMerge_list eqv lev heqv hlev (0 : S) (none : Option S) eqsv heqsv
+  wp_apply twp_ffunMerge_list eqv lev heqv hlev (0 : S) (none : Option S) eqsv heqsv
     (fun a o => o.getD a) _ (fun a o Φ => by
       cases o with
-      | none => simp only [Option.getD_none, encode_none]; iintro HΦ; twp_pures; imodintro; iexact HΦ
-      | some b => simp only [Option.getD_some, encode_some]; iintro HΦ; twp_pures; imodintro; iexact HΦ)
+      | none => simp only [Option.getD_none, encode_none]; iintro HΦ; wp_pures; imodintro; iexact HΦ
+      | some b => simp only [Option.getD_some, encode_some]; iintro HΦ; wp_pures; imodintro; iexact HΦ)
   iexact H
 
 include heqv hlev heqsv in
@@ -740,8 +736,8 @@ theorem twp_ffunDelete (k : T) (m : T →₀ S) (Ψ : Val → IProp GF) :
     by_cases h : k' = k <;> simp [h, Finsupp.erase_ne]
   rw [heq]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_ffunInsert eqv lev heqv hlev eqsv heqsv
+  wp_rec; wp_pures
+  wp_apply twp_ffunInsert eqv lev heqv hlev eqsv heqsv
   iexact H
 
 end Insert
@@ -766,15 +762,15 @@ private theorem twp_ffunMapLoop (f : S₁ → S₂) (fv consv : Val)
   | nil =>
     simp only [encode_nil, mergeList]
     iintro H
-    twp_rec; twp_pures; iexact H
+    wp_rec; wp_pures; iexact H
   | cons p xs ih =>
     obtain ⟨k, a⟩ := p
     simp only [encode_cons, encode_pair, mergeList]
     iintro H
-    twp_rec; twp_pures
-    twp_apply ih; twp_pures
-    twp_apply hfv; twp_pures
-    twp_apply hconsv
+    wp_rec; wp_pures
+    wp_apply ih; wp_pures
+    wp_apply hfv; wp_pures
+    wp_apply hconsv
     iexact H
 
 include heqsv in
@@ -786,10 +782,10 @@ theorem twp_ffunMap (f : S₁ → S₂) (hf : f 0 = 0) (fv : Val)
       WP hl(&ffunMap &eqsv &fv &(encode (0 : S₁)) &(encode m)) @ s; E [{ Ψ }] := by
   rw [FFun.encode_eq (m.mapRange f hf), ← mergeList_mapRange f hf m, FFun.encode_eq m]
   iintro H
-  twp_rec; twp_pures
-  twp_apply hfv; twp_pures
-  twp_apply twp_ffunMapLoop f fv _ hfv (fun k v l Φ => by
-    iintro HΦ; twp_pures; twp_apply twp_ffunConsNd eqsv heqsv; iexact HΦ)
+  wp_rec; wp_pures
+  wp_apply hfv; wp_pures
+  wp_apply twp_ffunMapLoop f fv _ hfv (fun k v l Φ => by
+    iintro HΦ; wp_pures; wp_apply twp_ffunConsNd eqsv heqsv; iexact HΦ)
   iexact H
 
 end Map
@@ -830,17 +826,17 @@ theorem twp_ffunLe (m₁ m₂ : T →₀ S) (Ψ : Val → IProp GF) :
     obtain ⟨k₂, v₂⟩ := p₂
     iintro %Φ - HΦ
     rw [encode_pair, encode_pair]
-    twp_pures
-    twp_apply heqv
+    wp_pures
+    wp_apply heqv
     by_cases hk : k₁ = k₂
     · subst hk
       simp only [decide_true]
-      twp_pures
-      twp_apply heqsv
+      wp_pures
+      wp_apply heqsv
       have hv : decide (v₁ = v₂) = decide ((k₁, v₁) = (k₁, v₂)) := by simp
       rw [hv]; iapply HΦ $$ [//]
     · simp only [hk, decide_false]
-      twp_pures
+      wp_pures
       have hne : decide ((k₁, v₁) = (k₂, v₂)) = false := by simp [hk]
       rw [hne]; iapply HΦ $$ [//]
   have hfle (p₁ : T × S) (_ : p₁ ∈ FFun.toSortedList m₁) (p₂ : T × S) :
@@ -852,19 +848,19 @@ theorem twp_ffunLe (m₁ m₂ : T →₀ S) (Ψ : Val → IProp GF) :
     obtain ⟨k₂, v₂⟩ := p₂
     iintro %Φ - HΦ
     rw [encode_pair, encode_pair]
-    twp_pures
-    twp_apply heqv
+    wp_pures
+    wp_apply heqv
     by_cases hk : k₁ = k₂
     · subst hk
       simp only [decide_true]
-      twp_pures
-      twp_apply hlesv
+      wp_pures
+      wp_apply hlesv
       have hcmp : (compare v₁ v₂).isLE = (compare (k₁, v₁) (k₁, v₂)).isLE := by
         simp [compare, compareLex, compareOn]
       rw [hcmp]; iapply HΦ $$ [//]
     · simp only [hk, decide_false]
-      twp_pures
-      twp_apply hlev
+      wp_pures
+      wp_apply hlev
       have hcmp : (compare k₁ k₂).isLE = (compare (k₁, v₁) (k₂, v₂)).isLE := by
         simp only [compare, compareLex, compareOn]
         cases hc : compare k₁ k₂ with
@@ -874,8 +870,8 @@ theorem twp_ffunLe (m₁ m₂ : T →₀ S) (Ψ : Val → IProp GF) :
       rw [hcmp]; iapply HΦ $$ [//]
   rw [FFun.encode_eq m₁, FFun.encode_eq m₂]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_leqList _ _ (FFun.toSortedList m₁) (FFun.toSortedList m₂) hfeq hfle $$ [//] with -
+  wp_rec; wp_pures
+  wp_apply twp_leqList _ _ (FFun.toSortedList m₁) (FFun.toSortedList m₂) hfeq hfle $$ [//] with -
   iexact H
 
 end Lexico

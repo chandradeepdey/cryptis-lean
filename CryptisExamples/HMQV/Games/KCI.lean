@@ -77,11 +77,13 @@ theorem kci_key_secrecy (rl : Role) (si : SessInfo) (p : Nonce)
     (h : si.staticOf rl.swap = g.exp p) :
     session (fun _ => iprop(False)) rl si -∗ hmqvKey p -∗
       □ (isPublic si.key → ▷ ▷ ◇ isPublic (p : Term)) := by
-  iintro ⟨-, -, (⟨-, -, #Hl⟩ | ⟨-, #Hok⟩)⟩ #Hkey !> #Hpk
-  · inext
+  iintro #Hsess #Hkey !> #Hpk
+  icases session_cases $$ Hsess with (#Hc | #Hnc)
+  · icases session_compromised $$ Hsess Hc with ⟨-, #Hl⟩
+    inext
     inext
     iapply Hl $$ %p %h Hkey
-  · ihave H := Hok $$ Hpk
+  · ihave H := session_ok $$ Hsess Hnc Hpk
     inext
     inext
     iexfalso

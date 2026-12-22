@@ -2,6 +2,8 @@ module
 
 public import Cryptis.Lib.DH
 public import Cryptis.Lib.PolyRestrict
+public import Cryptis.Primitives.PolyGcd
+public import CryptisExamples.HMQV.Impl
 
 /-! HMQV key exchange.
 
@@ -14,16 +16,161 @@ Each party holds a long-term key pair `(p_i, P_i = g^p_i)` and an ephemeral key 
 where `m_i = H(t_i, X_i, P_j)` and `m_j = H(t_j, X_j, P_i)` use distinct tags `t_i ≠ t_j`.
 
 Exponents form the field `Term.E` (embedded in `Frac Term`), and logarithms at any base are
-rational functions in `Frac Term`. The injectivity results (`hmqvK_inj`, `hmqvK_inj_vetted`,
-`hmqvK_inj'`) compare linear coefficients in the largest hash multiplier (`frac_lin`), and the
-secrecy results (`isPublic_hmqvK_eph`, `isPublic_hmqvK_static`, `isPublic_hmqvK_mixed`,
+rational functions in `Frac Term`. The injectivity results (`hmqvK_inj_cross`, `hmqvK_apart_ne_one`,
+`hmqvK_inj`) combine multiplier-size comparison (`frac_lin`) with primality of linear exponents, and
+the secrecy results (`isPublic_hmqvK_eph`, `isPublic_hmqvK_static`, `isPublic_hmqvK_mixed`,
 `isPublic_hmqvK_forged`, `isPublic_hmqvK_honest`) follow from `DH.isPublic_dh_secret_inv_of_le`
 applied to surviving monomials in the numerator of `toFrac (log g K)`. -/
 
 @[expose] public section
-namespace Cryptis
+namespace CryptisExamples.HMQV
 
-open Iris Iris.BI Iris.HeapLang Iris.ProofMode Term
+open Cryptis Iris Iris.BI Iris.HeapLang Iris.ProofMode Term
+
+/-! ### Prime linear polynomials -/
+
+section LinPrime
+
+variable {α : Type _} [DecidableEq α]
+
+private theorem deg_X_ne {y x : α} (hne : y ≠ x) :
+    PolyGcd.deg y (MvPolynomial.X x : Poly α) = 0 := by
+  rw [PolyGcd.deg_eq_zero_iff]
+  intro d hd
+  rw [MvPolynomial.X, MvPolynomial.mem_support_iff, MvPolynomial.coeff_monomial] at hd
+  split_ifs at hd with h
+  · subst h; exact Finsupp.single_eq_of_ne hne
+  · exact absurd rfl hd
+
+omit [DecidableEq α] in
+private theorem deg_X_self (x : α) :
+    PolyGcd.deg x (MvPolynomial.X x : Poly α) = 1 := by
+  simp [PolyGcd.deg]
+
+private theorem deg_add_le (x : α) (p q : Poly α) :
+    PolyGcd.deg x (p + q) ≤ max (PolyGcd.deg x p) (PolyGcd.deg x q) := by
+  rw [PolyGcd.deg_le_iff]
+  intro d hd
+  rcases Finset.mem_union.mp (MvPolynomial.support_add hd) with h | h
+  · exact le_trans (PolyGcd.le_deg_of_coeff_ne_zero (MvPolynomial.mem_support_iff.mp h)) (le_max_left _ _)
+  · exact le_trans (PolyGcd.le_deg_of_coeff_ne_zero (MvPolynomial.mem_support_iff.mp h)) (le_max_right _ _)
+
+private theorem deg_mul_zero {x : α} {p q : Poly α}
+    (hp : PolyGcd.deg x p = 0) (hq : PolyGcd.deg x q = 0) :
+    PolyGcd.deg x (p * q) = 0 := by
+  by_cases hp0 : p = 0
+  · subst hp0; simp [PolyGcd.deg]
+  by_cases hq0 : q = 0
+  · subst hq0; simp [PolyGcd.deg]
+  rw [PolyGcd.deg_mul hp0 hq0, hp, hq]
+
+private theorem lin_dvd_mul {x : α} {s a b : Poly α}
+    (ds : PolyGcd.deg x s ≤ 1) (cs : PolyGcd.coeffx x 1 s = 1)
+    (sab : s ∣ a * b) (nsb : ¬ (s ∣ b)) : s ∣ a := by
+  have ns : s ≠ 0 := by
+    intro h; subst h; rw [PolyGcd.coeffx_zero] at cs; exact zero_ne_one cs
+  have hunit : ∀ w : Poly α, PolyGcd.deg x w = 0 → w ∣ s → IsUnit w := by
+    intro w dw ws
+    have h1 := PolyGcd.dvd_coeffx (k := 1) dw ws
+    rw [cs] at h1
+    exact isUnit_of_dvd_one h1
+  have hirr : Irreducible s := by
+    refine ⟨?_, ?_⟩
+    · intro hu
+      have hdeg := PolyGcd.deg_le_of_dvd (x := x) one_ne_zero hu.dvd
+      have h1 : PolyGcd.deg x (1 : Poly α) = 0 := by simp [PolyGcd.deg]
+      rw [h1] at hdeg
+      have h0 : PolyGcd.deg x s = 0 := Nat.eq_zero_of_le_zero hdeg
+      have := PolyGcd.coeffx_above (x := x) (k := 1) (p := s) (by omega)
+      rw [cs] at this; exact one_ne_zero this
+    · intro u v heq
+      have nu : u ≠ 0 := fun h => ns (by rw [heq, h, zero_mul])
+      have nv : v ≠ 0 := fun h => ns (by rw [heq, h, mul_zero])
+      have hsum : PolyGcd.deg x u + PolyGcd.deg x v ≤ 1 := by
+        rw [← PolyGcd.deg_mul nu nv, ← heq]; exact ds
+      by_cases du : PolyGcd.deg x u = 0
+      · exact .inl (hunit u du ⟨v, heq⟩)
+      · have dv : PolyGcd.deg x v = 0 := by omega
+        exact .inr (hunit v dv ⟨u, by rw [heq, _root_.mul_comm]⟩)
+  exact (UniqueFactorizationMonoid.irreducible_iff_prime.mp hirr |>.dvd_or_dvd sab).resolve_right nsb
+
+private theorem ndvd_deg {y : α} {s q : Poly α}
+    (ds : PolyGcd.deg y s ≠ 0) (dq : PolyGcd.deg y q = 0) (nq : q ≠ 0) : ¬ (s ∣ q) := by
+  intro h; have := PolyGcd.deg_le_of_dvd (x := y) nq h; omega
+
+private theorem coeffx_lin0 {m : α} {A C : Poly α} (dA : PolyGcd.deg m A = 0) :
+    PolyGcd.coeffx m 0 (A + C * MvPolynomial.X m) = A := by
+  rw [PolyGcd.coeffx_add, PolyGcd.coeffx_zero_of_deg_eq_zero dA]
+  have h0 : PolyGcd.coeffx m 0 (C * MvPolynomial.X m) = 0 := by
+    have := PolyGcd.coeffx_mul_X_pow m 0 1 C
+    simpa using this
+  rw [h0, _root_.add_zero]
+
+private theorem coeffx_lin1 {m : α} {A C : Poly α}
+    (dA : PolyGcd.deg m A = 0) (dC : PolyGcd.deg m C = 0) :
+    PolyGcd.coeffx m 1 (A + C * MvPolynomial.X m) = C := by
+  rw [PolyGcd.coeffx_add, PolyGcd.coeffx_above (by omega : PolyGcd.deg m A < 1), _root_.zero_add]
+  have h1 := PolyGcd.coeffx_mul_X_pow m 1 1 C
+  simpa [PolyGcd.coeffx_zero_of_deg_eq_zero dC] using h1
+
+private theorem lin_free {y a b c : α} (ya : y ≠ a) (yb : y ≠ b) (yc : y ≠ c) :
+    PolyGcd.deg y (MvPolynomial.X a + MvPolynomial.X b * MvPolynomial.X c : Poly α) = 0 := by
+  have h := deg_add_le y (MvPolynomial.X a : Poly α) (MvPolynomial.X b * MvPolynomial.X c)
+  rw [deg_X_ne ya, deg_mul_zero (deg_X_ne yb) (deg_X_ne yc)] at h
+  omega
+
+private theorem lin_head {x b c : α} (xb : x ≠ b) (xc : x ≠ c) :
+    PolyGcd.deg x (MvPolynomial.X x + MvPolynomial.X b * MvPolynomial.X c : Poly α) ≤ 1 ∧
+    PolyGcd.coeffx x 1 (MvPolynomial.X x + MvPolynomial.X b * MvPolynomial.X c : Poly α) = 1 := by
+  have d0 : PolyGcd.deg x (MvPolynomial.X b * MvPolynomial.X c : Poly α) = 0 :=
+    deg_mul_zero (deg_X_ne xb) (deg_X_ne xc)
+  constructor
+  · have h := deg_add_le x (MvPolynomial.X x : Poly α) (MvPolynomial.X b * MvPolynomial.X c)
+    rw [deg_X_self, d0] at h; omega
+  · rw [PolyGcd.coeffx_add, PolyGcd.coeffx_above (x := x) (p := MvPolynomial.X b * MvPolynomial.X c) (by omega), _root_.add_zero]
+    have h1 := PolyGcd.coeffx_mul_X_pow x 1 1 (1 : Poly α)
+    have hd1 : PolyGcd.deg x (1 : Poly α) = 0 := by simp [PolyGcd.deg]
+    simpa [PolyGcd.coeffx_zero_of_deg_eq_zero hd1] using h1
+
+private theorem lin_mid_ne_zero {x a c : α} (xa : x ≠ a) (xc : x ≠ c) :
+    PolyGcd.deg x (MvPolynomial.X a + MvPolynomial.X x * MvPolynomial.X c : Poly α) ≠ 0 ∧
+    (MvPolynomial.X a + MvPolynomial.X x * MvPolynomial.X c : Poly α) ≠ 0 := by
+  have hX : (MvPolynomial.X c : Poly α) ≠ 0 := MvPolynomial.X_ne_zero c
+  have e : PolyGcd.coeffx x 1 (MvPolynomial.X a + MvPolynomial.X x * MvPolynomial.X c : Poly α) =
+      MvPolynomial.X c := by
+    rw [mul_comm (MvPolynomial.X x), coeffx_lin1 (deg_X_ne xa) (deg_X_ne xc)]
+  constructor
+  · intro hd; apply hX; rw [← e]; exact PolyGcd.coeffx_above (by omega)
+  · intro hz; apply hX; rw [← e, hz, PolyGcd.coeffx_zero]
+
+private theorem lin_core {A B Nn D s1 s2 vb : Poly α} {x w m : α}
+    (dx : PolyGcd.deg x s2 ≤ 1) (cx : PolyGcd.coeffx x 1 s2 = 1)
+    (dw : PolyGcd.deg w s2 ≠ 0) (dm : PolyGcd.deg m s2 = 0)
+    (dD : PolyGcd.deg x D = 0) (nD : D ≠ 0)
+    (ns1 : s1 ≠ 0) (ds1 : PolyGcd.deg w s1 = 0)
+    (nvb : vb ≠ 0) (dvb : PolyGcd.deg w vb = 0) (dmvb : PolyGcd.deg m vb = 0)
+    (dA : PolyGcd.deg m A = 0) (dB : PolyGcd.deg m B = 0)
+    (cop : ∀ u, u ∣ A → u ∣ B → IsUnit u)
+    (E : (A + vb * B * MvPolynomial.X m) * s1 * D = Nn * s2 * B) : False := by
+  have ndx : PolyGcd.deg x s2 ≠ 0 := by
+    intro h; have := PolyGcd.coeffx_above (x := x) (k := 1) (p := s2) (by omega)
+    rw [cx] at this; exact one_ne_zero this
+  have s2F : s2 ∣ A + vb * B * MvPolynomial.X m := by
+    have h : s2 ∣ (A + vb * B * MvPolynomial.X m) * s1 * D := ⟨Nn * B, by rw [E]; ring⟩
+    have h1 := lin_dvd_mul dx cx h (ndvd_deg ndx dD nD)
+    exact lin_dvd_mul dx cx h1 (ndvd_deg dw ds1 ns1)
+  have dmC : PolyGcd.deg m (vb * B) = 0 := deg_mul_zero dmvb dB
+  have sA : s2 ∣ A := by
+    have := PolyGcd.dvd_coeffx (k := 0) dm s2F
+    rwa [coeffx_lin0 dA] at this
+  have sB : s2 ∣ B := by
+    have := PolyGcd.dvd_coeffx (k := 1) dm s2F
+    rw [coeffx_lin1 dA dmC, mul_comm vb B] at this
+    exact lin_dvd_mul dx cx this (ndvd_deg dw dvb nvb)
+  have h1 : PolyGcd.deg w (1 : Poly α) = 0 := by simp [PolyGcd.deg]
+  exact ndvd_deg dw h1 one_ne_zero (cop s2 sA sB).dvd
+
+end LinPrime
 
 /-! ### Pure algebra of HMQV -/
 
@@ -268,19 +415,7 @@ theorem hmqvK_unit {t_a t_b : String} {p_a x_a : Nonce} {P_a X_a P_b X_b : Term}
   rw [toFrac_zero]
   exact (mul_eq_zero.mp h).resolve_right (hmqvS_ne_zero N t_a X_a P_b p_a x_a)
 
-@[rocq_alias cryptis.hmqv_K_inj_base]
-theorem hmqvK_inj_base {t_a t_b : String} {p_a x_a : Nonce} {P_a X_a P_b X_b X_b' : Term}
-    (eK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b =
-          hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b') :
-    hmqvY N t_b P_a P_b X_b = hmqvY N t_b P_a P_b X_b' := by
-  apply log_inj; intro b
-  apply Term.toFrac_injective
-  have h := congrArg (fun u => (log b u).toFrac) eK
-  rw [log_hmqvK, log_hmqvK, toFrac_mul, toFrac_mul] at h
-  exact mul_right_cancel₀ (hmqvS_ne_zero N t_a X_a P_b p_a x_a) h
-
-@[rocq_alias cryptis.hmqv_K_neq_unit]
-theorem hmqvK_ne_unit {t_a t_b : String} {p_a x_a p_b : Nonce} {P_a X_a X_b : Term}
+private theorem hmqvK_ne_unit {t_a t_b : String} {p_a x_a p_b : Nonce} {P_a X_a X_b : Term}
     (gD : g.isDh = false) :
     hmqvK N t_a t_b p_a x_a P_a X_a (g.exp p_b) X_b ≠ Term.gone := by
   intro eK
@@ -347,258 +482,6 @@ private theorem hmqvK_peer {t_a t_b : String} {p_a x_a : Nonce} {P_a X_a P_b X_b
   rw [toFrac_zero]
   exact (mul_eq_zero.mp he).resolve_right (hmqvS_ne_zero N t_a X_a P_b p_a x_a)
 
-@[rocq_alias cryptis.hmqv_K_inj_counterexample]
-theorem hmqvK_inj_counterexample (t_a t_b : String) (p_a x_a : Nonce) (P_a X_a : Term)
-    (gD : g.isDh = false) :
-    let m_a := hmqvM N t_a X_a Term.gone
-    let X_b' := g.exp x_a
-    let m_b' := hmqvM N t_b X_b' P_a
-    let P_b' := g.exp ((m_a.mul p_a).mul m_b'.inv)
-    let m_a' := hmqvM N t_a X_a P_b'
-    let X_b := g.exp (hmqvS m_a' p_a x_a)
-    hmqvK N t_a t_b p_a x_a P_a X_a Term.gone X_b =
-      hmqvK N t_a t_b p_a x_a P_a X_a P_b' X_b' ∧
-    hmqvK N t_a t_b p_a x_a P_a X_a Term.gone X_b ≠ Term.gone := by
-  intro m_a X_b' m_b' P_b' m_a' X_b
-  have nb : m_b'.toFrac ≠ 0 := by rw [toFrac_of_not_isMod (hmqvM_isMod _ _ _ _)]; exact Frac.var_ne_zero _
-  have HY1 : hmqvY N t_b P_a Term.gone X_b = X_b := by
-    apply log_inj; intro b; apply Term.toFrac_injective
-    rw [log_hmqvY, toFrac_add, toFrac_mul, toFrac_log_gone]; ring
-  have HY2 : hmqvY N t_b P_a P_b' X_b' = g.exp (hmqvS m_a p_a x_a) := by
-    apply log_inj; intro b; apply Term.toFrac_injective
-    rw [log_hmqvY, toFrac_add, toFrac_mul, toFrac_log_exp, toFrac_log_exp, toFrac_log_exp,
-      toFrac_hmqvS, toFrac_mul, toFrac_mul, toFrac_inv]
-    field_simp [nb]; ring
-  constructor
-  · apply log_inj; intro b; apply Term.toFrac_injective
-    rw [hmqvK, hmqvK, HY1, HY2, toFrac_log_exp, toFrac_log_exp, toFrac_log_exp, toFrac_log_exp]
-    ring
-  · intro eK
-    have hY := congrArg (fun u => (log g u).toFrac) (hmqvK_unit eK)
-    rw [HY1, toFrac_log_gone, log_exp_g gD] at hY
-    exact hmqvS_ne_zero N t_a X_a P_b' p_a x_a hY
-
-/-! #### Same-role injectivity (`hmqvK_inj`, `hmqvK_inj_vetted`) -/
-
-private theorem hmqvK_maxA {t_a t_b : String} {p_a x_a p_a' x_a' : Nonce}
-    {P_a X_a P_b X_b P_a' X_a' P_b' X_b' : Term}
-    (tab : t_a ≠ t_b)
-    (nA : hmqvM N t_a X_a P_b ≠ hmqvM N t_a X_a' P_b')
-    (lA' : (hmqvM N t_a X_a' P_b').tsize ≤ (hmqvM N t_a X_a P_b).tsize)
-    (lB : (hmqvM N t_b X_b P_a).tsize ≤ (hmqvM N t_a X_a P_b).tsize)
-    (lB' : (hmqvM N t_b X_b' P_a').tsize ≤ (hmqvM N t_a X_a P_b).tsize)
-    (nK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b ≠ Term.gone)
-    (eK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b =
-          hmqvK N t_a t_b p_a' x_a' P_a' X_a' P_b' X_b') : False := by
-  have tags (X P X' P' : Term) : hmqvM N t_a X P ≠ hmqvM N t_b X' P' := fun h => tab (hmqvM_inj h).1
-  have lX := tsize_hmqvM_lt N t_b X_b P_a
-  have lX' := tsize_hmqvM_lt N t_b X_b' P_a'
-  have lP := tsize_hmqvM_lt2 N t_a X_a P_b
-  have lP' := tsize_hmqvM_lt2 N t_a X_a' P_b'
-  exact nK (hmqvK_own
-    (fun b => free_log_hmqvY (log_small (by omega)) (log_small (by omega)) (tags _ _ _ _))
-    (fun b => free_log_hmqvK (log_small (by omega)) (log_small (by omega)) (tags _ _ _ _) nA)
-    eK)
-
-private theorem hmqvK_maxB {t_a t_b : String} {p_a x_a p_a' x_a' : Nonce}
-    {P_a X_a P_b X_b P_a' X_a' P_b' X_b' : Term}
-    (tab : t_a ≠ t_b) (nP : P_b ≠ Term.gone) (nP' : P_b' ≠ Term.gone)
-    (nA : hmqvM N t_a X_a P_b ≠ hmqvM N t_a X_a' P_b')
-    (lA : (hmqvM N t_a X_a P_b).tsize ≤ (hmqvM N t_b X_b P_a).tsize)
-    (lA' : (hmqvM N t_a X_a' P_b').tsize ≤ (hmqvM N t_b X_b P_a).tsize)
-    (lB' : (hmqvM N t_b X_b' P_a').tsize ≤ (hmqvM N t_b X_b P_a).tsize)
-    (eK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b =
-          hmqvK N t_a t_b p_a' x_a' P_a' X_a' P_b' X_b') : False := by
-  have tags (X P X' P' : Term) : hmqvM N t_a X P ≠ hmqvM N t_b X' P' := fun h => tab (hmqvM_inj h).1
-  have lX := tsize_hmqvM_lt N t_b X_b P_a
-  have lX' := tsize_hmqvM_lt N t_b X_b' P_a'
-  have lP := tsize_hmqvM_lt2 N t_a X_a P_b
-  have lP' := tsize_hmqvM_lt2 N t_a X_a' P_b'
-  by_cases eB : hmqvM N t_b X_b P_a = hmqvM N t_b X_b' P_a'
-  · obtain ⟨_, rfl, rfl⟩ := hmqvM_inj eB
-    set B := hmqvM N t_b X_b P_a
-    set s := hmqvS (hmqvM N t_a X_a P_b) p_a x_a
-    set s' := hmqvS (hmqvM N t_a X_a' P_b') p_a' x_a'
-    have part (b : Term) : (log b P_b).mul s = (log b P_b').mul s' := by
-      have hs : B ∉ s.atoms := free_hmqvS (Ne.symm (tags _ _ _ _)) (hmqvM_isMod _ _ _ _)
-      have hs' : B ∉ s'.atoms := free_hmqvS (Ne.symm (tags _ _ _ _)) (hmqvM_isMod _ _ _ _)
-      have hX : B ∉ (log b X_b).atoms := log_small (by omega)
-      exact (frac_lin (hmqvM_isMod N t_b X_b P_a)
-        (not_mem_atoms_mul hX hs) (not_mem_atoms_mul (log_small (lt_of_lt_of_le lP lA)) hs)
-        (not_mem_atoms_mul hX hs') (not_mem_atoms_mul (log_small (lt_of_lt_of_le lP' lA')) hs')
-        (by
-          have h := congrArg (fun u => (log b u).toFrac) eK
-          rw [log_hmqvK, log_hmqvK, log_hmqvY, log_hmqvY,
-            toFrac_mul, toFrac_mul, toFrac_add, toFrac_add, toFrac_mul, toFrac_mul] at h
-          rw [toFrac_mul, toFrac_mul, toFrac_mul, toFrac_mul]
-          linear_combination h)).2
-    have key (X P X' P' : Term) (p x p' x' : Nonce) (Q Q' : Term)
-        (nA' : hmqvM N t_a X P ≠ hmqvM N t_a X' P')
-        (lQ : Q.tsize < (hmqvM N t_a X P).tsize) (lQ' : Q'.tsize < (hmqvM N t_a X P).tsize)
-        (E : ∀ b, (log b Q).mul (hmqvS (hmqvM N t_a X P) p x) =
-                  (log b Q').mul (hmqvS (hmqvM N t_a X' P') p' x')) :
-        Q = Term.gone := by
-      rw [log_eq_zero_iff]; intro b
-      have ⟨_, e⟩ := frac_lin (a₁ := (log b Q).mul x) (b₁ := (log b Q).mul p)
-        (a₂ := (log b Q').mul (hmqvS (hmqvM N t_a X' P') p' x')) (b₂ := Term.zero)
-        (hmqvM_isMod N t_a X P)
-        (not_mem_atoms_mul (log_small lQ) (not_mem_atoms_nonce N t_a X P x))
-        (not_mem_atoms_mul (log_small lQ) (not_mem_atoms_nonce N t_a X P p))
-        (not_mem_atoms_mul (log_small lQ') (free_hmqvS nA' (hmqvM_isMod _ _ _ _)))
-        (not_mem_atoms_zero _)
-        (by
-          have h := congrArg Term.toFrac (E b)
-          rw [toFrac_mul, toFrac_mul, toFrac_hmqvS] at h
-          rw [toFrac_mul, toFrac_mul, toFrac_mul, toFrac_zero]
-          linear_combination h)
-      apply Term.toFrac_injective
-      have he := congrArg Term.toFrac e
-      rw [toFrac_mul, toFrac_zero] at he
-      rw [toFrac_zero]
-      exact (mul_eq_zero.mp he).resolve_right (by rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _)
-    rcases le_total (hmqvM N t_a X_a' P_b').tsize (hmqvM N t_a X_a P_b).tsize with hle | hle
-    · exact nP (key X_a P_b X_a' P_b' p_a x_a p_a' x_a' P_b P_b' nA (by omega) (by omega) part)
-    · exact nP' (key X_a' P_b' X_a P_b p_a' x_a' p_a x_a P_b' P_b (Ne.symm nA) (by omega) (by omega)
-        (fun b => (part b).symm))
-  · exact nP (hmqvK_peer tab (fun b => log_small (by omega))
-      (fun b => free_log_hmqvK (log_small (by omega)) (log_small (by omega)) eB (Ne.symm (tags _ _ _ _)))
-      eK)
-
-private theorem hmqvK_own_match {t_a t_b : String} {p_a x_a p_a' x_a' : Nonce}
-    {P_a X_a P_b X_b P_a' X_a' P_b' X_b' : Term}
-    (tab : t_a ≠ t_b) (nP : P_b ≠ Term.gone) (nP' : P_b' ≠ Term.gone)
-    (nK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b ≠ Term.gone)
-    (eK : hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b =
-          hmqvK N t_a t_b p_a' x_a' P_a' X_a' P_b' X_b') :
-    hmqvM N t_a X_a P_b = hmqvM N t_a X_a' P_b' := by
-  by_contra nA
-  have nK' : hmqvK N t_a t_b p_a' x_a' P_a' X_a' P_b' X_b' ≠ Term.gone := by rwa [← eK]
-  set a := (hmqvM N t_a X_a P_b).tsize
-  set a' := (hmqvM N t_a X_a' P_b').tsize
-  set b := (hmqvM N t_b X_b P_a).tsize
-  set b' := (hmqvM N t_b X_b' P_a').tsize
-  have hmax : (a' ≤ a ∧ b ≤ a ∧ b' ≤ a) ∨ (a ≤ a' ∧ b ≤ a' ∧ b' ≤ a') ∨
-              (a ≤ b ∧ a' ≤ b ∧ b' ≤ b) ∨ (a ≤ b' ∧ a' ≤ b' ∧ b ≤ b') := by omega
-  rcases hmax with ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
-  · exact hmqvK_maxA tab nA h1 h2 h3 nK eK
-  · exact hmqvK_maxA tab (Ne.symm nA) h1 h3 h2 nK' eK.symm
-  · exact hmqvK_maxB tab nP nP' nA h1 h2 h3 eK
-  · exact hmqvK_maxB tab nP' nP (Ne.symm nA) h2 h1 h3 eK.symm
-
-private theorem exp_g_inj {g : Term} (gD : g.isDh = false) {p p' : Nonce}
-    (h : g.exp p = g.exp p') : p = p' := by
-  have := congrArg (log g) h
-  rw [log_exp_g gD, log_exp_g gD] at this
-  exact Term.nonce.inj this
-
-@[rocq_alias cryptis.hmqv_K_inj]
-theorem hmqvK_inj {t_a t_b : String} {p_a x_a p_a' x_a' : Nonce} {P_b X_b P_b' X_b' : Term}
-    (gD : g.isDh = false) (tab : t_a ≠ t_b)
-    (nP : P_b ≠ Term.gone) (nP' : P_b' ≠ Term.gone)
-    (nK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) P_b X_b ≠ Term.gone)
-    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) P_b X_b =
-          hmqvK N t_a t_b p_a' x_a' (g.exp p_a') (g.exp x_a') P_b' X_b') :
-    p_a = p_a' ∧ x_a = x_a' ∧ P_b = P_b' := by
-  have ⟨_, eX, eP⟩ := hmqvM_inj (hmqvK_own_match tab nP nP' nK eK)
-  have ex := exp_g_inj gD eX
-  subst ex; subst eP
-  refine ⟨?_, rfl, rfl⟩
-  by_contra np
-  have tags (X P X' P' : Term) : hmqvM N t_a X P ≠ hmqvM N t_b X' P' := fun h => tab (hmqvM_inj h).1
-  have nB : hmqvM N t_b X_b (g.exp p_a) ≠ hmqvM N t_b X_b' (g.exp p_a') :=
-    fun h => np (exp_g_inj gD (hmqvM_inj h).2.2)
-  have lX := tsize_hmqvM_lt N t_b X_b (g.exp p_a)
-  have lX' := tsize_hmqvM_lt N t_b X_b' (g.exp p_a')
-  have lP := tsize_hmqvM_lt2 N t_a (g.exp x_a) P_b
-  set sa := (hmqvM N t_a (g.exp x_a) P_b).tsize
-  set sb := (hmqvM N t_b X_b (g.exp p_a)).tsize
-  set sb' := (hmqvM N t_b X_b' (g.exp p_a')).tsize
-  have hmax : (sb ≤ sa ∧ sb' ≤ sa) ∨ (sa ≤ sb ∧ sb' ≤ sb) ∨ (sa ≤ sb' ∧ sb ≤ sb') := by omega
-  rcases hmax with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · apply nK
-    suffices E : hmqvY N t_b (g.exp p_a) P_b X_b = Term.gone by
-      rw [hmqvK, E]; apply log_inj; intro b; apply Term.toFrac_injective
-      rw [toFrac_log_exp, toFrac_log_gone, zero_mul]
-    rw [log_eq_zero_iff]; intro b
-    have fy : hmqvM N t_a (g.exp x_a) P_b ∉ (log b (hmqvY N t_b (g.exp p_a) P_b X_b)).atoms :=
-      free_log_hmqvY (log_small (by omega)) (log_small lP) (tags _ _ _ _)
-    have fy' : hmqvM N t_a (g.exp x_a) P_b ∉ (log b (hmqvY N t_b (g.exp p_a') P_b X_b')).atoms :=
-      free_log_hmqvY (log_small (by omega)) (log_small lP) (tags _ _ _ _)
-    have ⟨e0, e1⟩ := frac_lin (hmqvM_isMod N t_a (g.exp x_a) P_b)
-      (not_mem_atoms_mul fy (not_mem_atoms_nonce N t_a (g.exp x_a) P_b x_a))
-      (not_mem_atoms_mul fy (not_mem_atoms_nonce N t_a (g.exp x_a) P_b p_a))
-      (not_mem_atoms_mul fy' (not_mem_atoms_nonce N t_a (g.exp x_a) P_b x_a))
-      (not_mem_atoms_mul fy' (not_mem_atoms_nonce N t_a (g.exp x_a) P_b p_a'))
-      (by
-        have h := congrArg (fun u => (log b u).toFrac) eK
-        rw [log_hmqvK, log_hmqvK, toFrac_mul, toFrac_mul, toFrac_hmqvS, toFrac_hmqvS] at h
-        rw [toFrac_mul, toFrac_mul, toFrac_mul, toFrac_mul]
-        linear_combination h)
-    have eyy : (log b (hmqvY N t_b (g.exp p_a) P_b X_b)).toFrac =
-               (log b (hmqvY N t_b (g.exp p_a') P_b X_b')).toFrac := by
-      have h := congrArg Term.toFrac e0
-      rw [toFrac_mul, toFrac_mul] at h
-      exact mul_right_cancel₀ (by rw [toFrac_of_not_isMod rfl]; exact Frac.var_ne_zero _) h
-    apply Term.toFrac_injective; rw [toFrac_zero]
-    by_contra ny
-    have h1 := congrArg Term.toFrac e1
-    rw [toFrac_mul, toFrac_mul, ← eyy] at h1
-    have hp := mul_left_cancel₀ ny h1
-    exact np (Term.nonce.inj (Term.toFrac_injective hp))
-  · exact nP (hmqvK_peer tab (fun b => log_small (by omega))
-      (fun b => free_log_hmqvK (log_small (by omega)) (log_small (by omega)) nB (Ne.symm (tags _ _ _ _)))
-      eK)
-  · exact nP (hmqvK_peer tab (fun b => log_small (by omega))
-      (fun b => free_log_hmqvK (log_small (by omega)) (log_small (by omega)) (Ne.symm nB) (Ne.symm (tags _ _ _ _)))
-      eK.symm)
-
-@[rocq_alias cryptis.hmqv_K_inj_vetted]
-theorem hmqvK_inj_vetted {t_a t_b : String} {p_a x_a p_a' x_a' p_b p_b' : Nonce} {X_b X_b' : Term}
-    (gD : g.isDh = false) (tab : t_a ≠ t_b)
-    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) (g.exp p_b) X_b =
-          hmqvK N t_a t_b p_a' x_a' (g.exp p_a') (g.exp x_a') (g.exp p_b') X_b') :
-    p_a = p_a' ∧ x_a = x_a' ∧ p_b = p_b' ∧ X_b = X_b' := by
-  have nP (p : Nonce) : g.exp p ≠ Term.gone := by
-    intro h
-    have := congrArg (fun u => (log g u).toFrac) h
-    rw [toFrac_log_gone, log_exp_g gD, toFrac_of_not_isMod rfl] at this
-    exact Frac.var_ne_zero _ this
-  have ⟨ep, ex, eP⟩ := hmqvK_inj gD tab (nP p_b) (nP p_b') (hmqvK_ne_unit gD) eK
-  subst ep; subst ex
-  have epb := exp_g_inj gD eP
-  subst epb
-  refine ⟨rfl, rfl, rfl, ?_⟩
-  have eY := congrArg (log g) (hmqvK_inj_base eK)
-  rw [log_hmqvY, log_hmqvY, log_exp_g gD] at eY
-  by_cases eB : hmqvM N t_b X_b (g.exp p_a) = hmqvM N t_b X_b' (g.exp p_a)
-  · exact (hmqvM_inj eB).2.1
-  · exfalso
-    have lX := tsize_hmqvM_lt N t_b X_b (g.exp p_a)
-    have lX' := tsize_hmqvM_lt N t_b X_b' (g.exp p_a)
-    have key (X X' C C' : Term) (nC : C ≠ C') (mC : C.isMod = false) (mC' : C'.isMod = false)
-        (hle : C'.tsize ≤ C.tsize) (lx : X.tsize < C.tsize) (lx' : X'.tsize < C'.tsize)
-        (hC : ∀ n : Nonce, C ≠ (n : Term))
-        (E : (log g X).add ((p_b : Term).mul C) = (log g X').add ((p_b : Term).mul C')) : False := by
-      have ⟨_, e⟩ := frac_lin (a₁ := log g X) (b₁ := (p_b : Term))
-        (a₂ := (log g X').add ((p_b : Term).mul C')) (b₂ := Term.zero) mC
-        (log_small lx) (not_mem_atoms_atom rfl (hC p_b))
-        (not_mem_atoms_add (log_small (by omega))
-          (not_mem_atoms_mul (not_mem_atoms_atom rfl (hC p_b)) (not_mem_atoms_atom mC' nC)))
-        (not_mem_atoms_zero _)
-        (by
-          have h := congrArg Term.toFrac E
-          rw [toFrac_add, toFrac_add, toFrac_mul, toFrac_mul] at h
-          rw [toFrac_add, toFrac_mul, toFrac_zero]
-          linear_combination h)
-      have := congrArg Term.toFrac e
-      rw [toFrac_of_not_isMod rfl, toFrac_zero] at this
-      exact Frac.var_ne_zero _ this
-    rcases le_total (hmqvM N t_b X_b' (g.exp p_a)).tsize (hmqvM N t_b X_b (g.exp p_a)).tsize with hle | hle
-    · exact key X_b X_b' _ _ eB (hmqvM_isMod _ _ _ _) (hmqvM_isMod _ _ _ _) hle lX lX'
-        (hmqvM_ne_nonce _ _ _ _) eY
-    · exact key X_b' X_b _ _ (Ne.symm eB) (hmqvM_isMod _ _ _ _) (hmqvM_isMod _ _ _ _) hle lX' lX
-        (hmqvM_ne_nonce _ _ _ _) eY.symm
-
 /-! #### Cross-role injectivity (`hmqvK_inj'`) -/
 
 private theorem hmqvK_cross_max {t_a t_b : String} {p_a x_a p_b x_b : Nonce}
@@ -648,24 +531,35 @@ private theorem hmqvK_cross_max {t_a t_b : String} {p_a x_a p_b x_b : Nonce}
       (fun b => free_log_hmqvK (fY b) (fQ b) (Ne.symm (tags _ _ _ _)) nB)
       eK)
 
-@[rocq_alias cryptis.hmqv_K_inj']
-theorem hmqvK_inj' {t_a t_b : String} {p_a x_a p_b x_b : Nonce} {P_b X_b Q_a Y_a : Term}
-    (gD : g.isDh = false) (tab : t_a ≠ t_b)
-    (nP : P_b ≠ Term.gone) (nQ : Q_a ≠ Term.gone)
-    (nK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) P_b X_b ≠ Term.gone)
-    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) P_b X_b =
-          hmqvK N t_b t_a p_b x_b (g.exp p_b) (g.exp x_b) Q_a Y_a) :
-    P_b = g.exp p_b ∧ X_b = g.exp x_b ∧ Q_a = g.exp p_a ∧ Y_a = g.exp x_a := by
-  have nK' : hmqvK N t_b t_a p_b x_b (g.exp p_b) (g.exp x_b) Q_a Y_a ≠ Term.gone := by rwa [← eK]
-  suffices h : hmqvM N t_a (g.exp x_a) P_b = hmqvM N t_a Y_a (g.exp p_b) ∧
-               hmqvM N t_b X_b (g.exp p_a) = hmqvM N t_b (g.exp x_b) Q_a by
+private theorem exp_g_inj {p p' : Nonce} (gD : g.isDh = false) (h : g.exp p = g.exp p') : p = p' := by
+  have h1 := congrArg (log g) h
+  rw [log_exp_g gD, log_exp_g gD] at h1
+  exact Term.nonce.inj h1
+
+@[rocq_alias cryptis.examples.hmqv.hmqv_K_inj_cross]
+theorem hmqvK_inj_cross {t_a t_b : String} {p_a x_a p_b p_b' x_b' : Nonce} {X_b Q_a Y_a : Term}
+    (gD : g.isDh = false) (tab : t_a ≠ t_b) (nQ : Q_a ≠ Term.gone)
+    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) (g.exp p_b) X_b =
+          hmqvK N t_b t_a p_b' x_b' (g.exp p_b') (g.exp x_b') Q_a Y_a) :
+    p_b = p_b' ∧ X_b = g.exp x_b' ∧ Q_a = g.exp p_a ∧ Y_a = g.exp x_a := by
+  have nP : g.exp p_b ≠ Term.gone := by
+    intro h
+    have := congrArg (fun u => (log g u).toFrac) h
+    rw [toFrac_log_gone, log_exp_g gD, toFrac_of_not_isMod rfl] at this
+    exact Frac.var_ne_zero _ this
+  have nK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) (g.exp p_b) X_b ≠ Term.gone :=
+    hmqvK_ne_unit gD
+  have nK' : hmqvK N t_b t_a p_b' x_b' (g.exp p_b') (g.exp x_b') Q_a Y_a ≠ Term.gone := by
+    rwa [← eK]
+  suffices h : hmqvM N t_a (g.exp x_a) (g.exp p_b) = hmqvM N t_a Y_a (g.exp p_b') ∧
+               hmqvM N t_b X_b (g.exp p_a) = hmqvM N t_b (g.exp x_b') Q_a by
     have ⟨_, h1, h2⟩ := hmqvM_inj h.1
     have ⟨_, h3, h4⟩ := hmqvM_inj h.2
-    exact ⟨h2, h3, h4.symm, h1.symm⟩
-  set m_a := hmqvM N t_a (g.exp x_a) P_b
+    exact ⟨exp_g_inj gD h2, h3, h4.symm, h1.symm⟩
+  set m_a := hmqvM N t_a (g.exp x_a) (g.exp p_b)
   set m_b := hmqvM N t_b X_b (g.exp p_a)
-  set m_a' := hmqvM N t_a Y_a (g.exp p_b)
-  set m_b' := hmqvM N t_b (g.exp x_b) Q_a
+  set m_a' := hmqvM N t_a Y_a (g.exp p_b')
+  set m_b' := hmqvM N t_b (g.exp x_b') Q_a
   by_cases eA : m_a = m_a' <;> by_cases eB : m_b = m_b'
   · exact ⟨eA, eB⟩
   · exfalso
@@ -691,6 +585,104 @@ theorem hmqvK_inj' {t_a t_b : String} {p_a x_a p_b x_b : Nonce} {P_b X_b Q_a Y_a
         (.inr ⟨rfl, Ne.symm eA⟩)
     · exact hmqvK_cross_max gD (Ne.symm tab) nQ nK' eK.symm (.inr ⟨le_rfl, h2⟩) (.inr ⟨h3, h1⟩)
         (.inl ⟨rfl, Ne.symm eB⟩)
+
+/-- The ephemeral private key `x` of a party with long-term private key `p` that received the
+share `X` is apart when it is not `p` and does not occur in a denominator of `log g X`. -/
+@[rocq_alias cryptis.examples.hmqv.apart]
+def apart (g : Term) (p x : Nonce) (X : Term) : Prop :=
+  x ≠ p ∧ (x : Term) ∉ (Frac.den (toFrac (log g X))).vars
+
+@[rocq_alias cryptis.examples.hmqv.hmqv_K_apart_neq_1]
+theorem hmqvK_apart_ne_one {t_a t_b : String} {p_a x_a p_b p_b' x_b' : Nonce} {X_b Q_a Y_a : Term}
+    (gD : g.isDh = false) (tab : t_a ≠ t_b) (hap : apart g p_b' x_b' Y_a)
+    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) (g.exp p_b) X_b =
+          hmqvK N t_b t_a p_b' x_b' (g.exp p_b') (g.exp x_b') Q_a Y_a) :
+    Q_a ≠ Term.gone := by
+  obtain ⟨nxp, hY⟩ := hap
+  intro eQ; subst eQ
+  have E0 := congrArg (fun u => (log g u).toFrac) eK
+  rw [log_hmqvK, log_hmqvK, toFrac_mul, toFrac_mul, log_hmqvY, log_hmqvY,
+    toFrac_add, toFrac_add, toFrac_mul, toFrac_mul, toFrac_log_gone,
+    log_exp_g gD, toFrac_hmqvS, toFrac_hmqvS] at E0
+  set lX := (log g X_b).toFrac
+  set lY := (log g Y_a).toFrac
+  set M := hmqvM N t_b X_b (g.exp p_a)
+  set M1 := hmqvM N t_a (g.exp x_a) (g.exp p_b)
+  set M2 := hmqvM N t_b (g.exp x_b') Term.gone
+  have hM : M.toFrac = Frac.var M := toFrac_of_not_isMod (hmqvM_isMod _ _ _ _)
+  have hM1 : M1.toFrac = Frac.var M1 := toFrac_of_not_isMod (hmqvM_isMod _ _ _ _)
+  have hM2 : M2.toFrac = Frac.var M2 := toFrac_of_not_isMod (hmqvM_isMod _ _ _ _)
+  have hN (n : Nonce) : (n : Term).toFrac = Frac.var (n : Term) := toFrac_of_not_isMod rfl
+  rw [hM, hM1, hM2, hN p_a, hN x_a, hN p_b, hN p_b', hN x_b', zero_mul, _root_.add_zero] at E0
+  set A := Frac.num lX
+  set B := Frac.den lX
+  set Nn := Frac.num lY
+  set D := Frac.den lY
+  have eX : lX = Frac.ofPoly A / Frac.ofPoly B := (Frac.isCanonical_num_den lX).2.1
+  have eY : lY = Frac.ofPoly Nn / Frac.ofPoly D := (Frac.isCanonical_num_den lY).2.1
+  have nB : Frac.ofPoly B ≠ 0 := Frac.ofPoly_eq_zero_iff.not.mpr (Frac.den_ne_zero lX)
+  have nD : Frac.ofPoly D ≠ 0 := Frac.ofPoly_eq_zero_iff.not.mpr (Frac.den_ne_zero lY)
+  have E : (A + MvPolynomial.X (p_b : Term) * B * MvPolynomial.X M) *
+      (MvPolynomial.X (x_a : Term) + MvPolynomial.X M1 * MvPolynomial.X (p_a : Term)) * D =
+      Nn * (MvPolynomial.X (x_b' : Term) + MvPolynomial.X M2 * MvPolynomial.X (p_b' : Term)) * B := by
+    apply Frac.ofPoly_injective
+    simp only [Frac.ofPoly_mul, Frac.ofPoly_add]
+    change (Frac.ofPoly A + Frac.var (p_b : Term) * Frac.ofPoly B * Frac.var M) *
+      (Frac.var (x_a : Term) + Frac.var M1 * Frac.var (p_a : Term)) * Frac.ofPoly D =
+      Frac.ofPoly Nn * (Frac.var (x_b' : Term) + Frac.var M2 * Frac.var (p_b' : Term)) * Frac.ofPoly B
+    rw [eX, eY] at E0
+    have E1 := congrArg (fun f => f * Frac.ofPoly B * Frac.ofPoly D) E0
+    field_simp [nB, nD] at E1 ⊢
+    linear_combination E1
+  have hNH (n : Nonce) (t : String) (X P : Term) : (n : Term) ≠ hmqvM N t X P :=
+    fun h => hmqvM_ne_nonce N t X P n h.symm
+  have hHN (n : Nonce) (t : String) (X P : Term) : hmqvM N t X P ≠ (n : Term) :=
+    hmqvM_ne_nonce N t X P n
+  have hMM2 : M ≠ M2 := by
+    intro h
+    have e := (hmqvM_inj h).2.2
+    have := congrArg (fun u => (log g u).toFrac) e
+    rw [toFrac_log_gone, log_exp_g gD, toFrac_of_not_isMod rfl] at this
+    exact Frac.var_ne_zero _ this
+  have hM2M1 : M2 ≠ M1 := fun h => tab (hmqvM_inj h).1.symm
+  have hxp : (x_b' : Term) ≠ (p_b' : Term) := fun h => nxp (Term.nonce.inj h)
+  have ⟨dx, cx⟩ := lin_head (hNH x_b' t_b (g.exp x_b') Term.gone) hxp
+  have ⟨dw, _⟩ := lin_mid_ne_zero (hHN x_b' t_b (g.exp x_b') Term.gone)
+    (hHN p_b' t_b (g.exp x_b') Term.gone)
+  have dm := lin_free (hHN x_b' t_b X_b (g.exp p_a)) hMM2 (hHN p_b' t_b X_b (g.exp p_a))
+  have deg_of_not_mem_vars {y : Term} {p : Poly Term} (hy : y ∉ p.vars) : PolyGcd.deg y p = 0 := by
+    rw [PolyGcd.deg, MvPolynomial.degreeOf_def, Multiset.count_eq_zero]
+    simpa [MvPolynomial.vars_def] using hy
+  have dD : PolyGcd.deg (x_b' : Term) D = 0 := deg_of_not_mem_vars hY
+  have ⟨_, ns1⟩ := lin_mid_ne_zero (hHN x_a t_a (g.exp x_a) (g.exp p_b))
+    (hHN p_a t_a (g.exp x_a) (g.exp p_b))
+  have ds1 := lin_free (hHN x_a t_b (g.exp x_b') Term.gone) hM2M1
+    (hHN p_a t_b (g.exp x_b') Term.gone)
+  have dvb := deg_X_ne (hHN p_b t_b (g.exp x_b') Term.gone)
+  have dmvb := deg_X_ne (hHN p_b t_b X_b (g.exp p_a))
+  have hMX : M ∉ (log g X_b).atoms := log_small (tsize_hmqvM_lt N t_b X_b (g.exp p_a))
+  have dA : PolyGcd.deg M A = 0 := deg_of_not_mem_vars (fun h =>
+    hMX (Term.mem_atoms_iff.mpr (Finset.mem_union_left _ h)))
+  have dB : PolyGcd.deg M B = 0 := deg_of_not_mem_vars (fun h =>
+    hMX (Term.mem_atoms_iff.mpr (Finset.mem_union_right _ h)))
+  exact lin_core dx cx dw dm dD (Frac.den_ne_zero lY) ns1 ds1
+    (MvPolynomial.X_ne_zero (p_b : Term)) dvb dmvb dA dB
+    (fun u h1 h2 => Frac.isRelPrime_num_den lX h1 h2) E
+
+@[rocq_alias cryptis.examples.hmqv.hmqv_K_inj]
+theorem hmqvK_inj {t_a t_b : String} {p_a x_a p_a' x_a' p_b p_b' x_b' : Nonce} {X_b : Term}
+    (gD : g.isDh = false) (tab : t_a ≠ t_b)
+    (eK : hmqvK N t_a t_b p_a x_a (g.exp p_a) (g.exp x_a) (g.exp p_b) X_b =
+          hmqvK N t_a t_b p_a' x_a' (g.exp p_a') (g.exp x_a') (g.exp p_b') (g.exp x_b')) :
+    p_a = p_a' ∧ x_a = x_a' ∧ p_b = p_b' ∧ X_b = g.exp x_b' := by
+  rw [hmqvK_sym] at eK
+  have nP : g.exp p_a' ≠ Term.gone := by
+    intro h
+    have := congrArg (fun u => (log g u).toFrac) h
+    rw [toFrac_log_gone, log_exp_g gD, toFrac_of_not_isMod rfl] at this
+    exact Frac.var_ne_zero _ this
+  have ⟨rfl, rfl, eP, eX⟩ := hmqvK_inj_cross gD tab nP eK
+  exact ⟨exp_g_inj gD eP.symm, exp_g_inj gD eX.symm, rfl, rfl⟩
 
 /-! #### Monomials of the key's logarithm -/
 
@@ -734,7 +726,7 @@ private theorem lin_parts {r A : Frac Term} {Q S : Poly Term} {y : Term}
     exact hall y (by rw [Frac.vars_ofPoly]; exact hy) rfl
   intro ρ hρ
   rw [Poly.mem_monos] at hρ ⊢
-  rw [eNP, AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
+  rw [eNP, AddMonoidAlgebra.coeff_add, add_apply]
   have hc0 : P₀.coeff (Multiset.toFinsupp (y ::ₘ ρ)) = 0 := by
     by_contra hne
     have hmem : y ∈ P₀.vars :=
@@ -763,12 +755,12 @@ private theorem coeff_scalar {x m p : Term} (hxm : x ≠ m) :
       (MvPolynomial.monomial (Finsupp.single m 1 + Finsupp.single p 1) (1 : ℤ) : Poly Term) := by
     rw [MvPolynomial.X, MvPolynomial.X, MvPolynomial.monomial_mul_monomial, _root_.mul_one]
   constructor
-  · rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hmp, MvPolynomial.X,
-      MvPolynomial.coeff_monomial, MvPolynomial.coeff_monomial]
-    simp [hne.symm]
-  · rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, hmp, MvPolynomial.X,
+  · rw [AddMonoidAlgebra.coeff_add, add_apply, hmp, MvPolynomial.X,
       MvPolynomial.coeff_monomial, MvPolynomial.coeff_monomial]
     simp [hne]
+  · rw [AddMonoidAlgebra.coeff_add, add_apply, hmp, MvPolynomial.X,
+      MvPolynomial.coeff_monomial, MvPolynomial.coeff_monomial]
+    simp [hne.symm]
 
 private theorem hmqvK_log_peer {t_a t_b : String} {p_a x_a p_b a : Nonce} {P_a X_a X_b : Term}
     (gD : g.isDh = false) (tab : t_a ≠ t_b) (ha : a = x_a ∨ a = p_a) :
@@ -839,28 +831,15 @@ private theorem hmqvK_log_peer {t_a t_b : String} {p_a x_a p_b a : Nonce} {P_a X
   have hρ : ρ ∈ Poly.monos (MvPolynomial.X (p_b : Term) * (sp * D)) := by
     rw [Poly.mem_monos]
     have h1 : Multiset.toFinsupp ρ = Finsupp.single (p_b : Term) 1 + d := by
-      ext z; simp [ρ, Multiset.toFinsupp_apply, Finsupp.single_apply, Multiset.count_cons, eq_comm,
+      ext z; simp [ρ, Multiset.toFinsupp_apply, Finsupp.single_apply, Multiset.count_cons,
         _root_.add_comm]
     rw [h1, MvPolynomial.coeff_X_mul]
     exact MvPolynomial.mem_support_iff.mp hd_mem
   refine ⟨mB ::ₘ ρ, hlin ρ hρ, ?_⟩
   rw [Multiset.insert_eq_cons, Multiset.le_iff_count]
   intro z
-  by_cases hza : z = (a : Term) <;> by_cases hzb : z = (p_b : Term)
-  · subst hza
-    have heq : (a : Term) = (p_b : Term) := hzb
-    simp only [ρ, Multiset.count_cons, Multiset.count_singleton, heq, ↓reduceIte,
-      Finsupp.count_toMultiset]
-    rw [← heq]; omega
-  · subst hza
-    simp only [ρ, Multiset.count_cons, Multiset.count_singleton, hzb, ↓reduceIte,
-      Finsupp.count_toMultiset]
-    omega
-  · subst hzb
-    simp only [ρ, Multiset.count_cons, Multiset.count_singleton, hza, ↓reduceIte,
-      Finsupp.count_toMultiset]
-    omega
-  · simp [Multiset.count_cons, hza, hzb]
+  simp only [ρ, Multiset.count_cons, Multiset.count_singleton, Finsupp.count_toMultiset]
+  grind
 
 @[rocq_alias cryptis.hmqv_K_log_mixed]
 theorem hmqvK_log_mixed {t_a t_b : String} {p_a x_a p_b : Nonce} {P_a X_a X_b : Term}
@@ -904,11 +883,11 @@ theorem hmqvK_log_eph {t_a t_b : String} {p_a x_a p_b x_b : Nonce} {P_a X_a : Te
   have hd : Multiset.toFinsupp ({(x_a : Term), (x_b : Term)} : Multiset Term) =
       Finsupp.single (x_b : Term) 1 + Finsupp.single (x_a : Term) 1 := by
     ext z; simp [Multiset.insert_eq_cons, Multiset.toFinsupp_apply, Finsupp.single_apply,
-      Multiset.count_cons, Multiset.count_singleton, eq_comm]
+      Multiset.count_cons, Multiset.count_singleton]
   rw [hd]
   have h1 : sq * sp = MvPolynomial.X (x_b : Term) * sp +
       MvPolynomial.X mB * (MvPolynomial.X (p_b : Term) * sp) := by simp [sq]; ring
-  rw [h1, AddMonoidAlgebra.coeff_add, Finsupp.add_apply, MvPolynomial.coeff_X_mul]
+  rw [h1, AddMonoidAlgebra.coeff_add, add_apply, MvPolynomial.coeff_X_mul]
   have hxm : (x_a : Term) ≠ mA := Ne.symm (hmqvM_ne_nonce N t_a X_a (g.exp p_b) x_a)
   have hc1 := (coeff_scalar (p := (p_a : Term)) hxm).1
   have hc2 : (MvPolynomial.X mB * (MvPolynomial.X (p_b : Term) * sp)).coeff
@@ -919,7 +898,7 @@ theorem hmqvK_log_eph {t_a t_b : String} {p_a x_a p_b x_b : Nonce} {P_a X_a : Te
       rw [Finsupp.mem_support_iff] at hle
       simp [Finsupp.single_apply] at hle
       exact hmqvM_ne_nonce N t_b (g.exp x_b) P_a x_a
-        (hle (Ne.symm (hmqvM_ne_nonce N t_b (g.exp x_b) P_a x_b))).symm
+        (hle (hmqvM_ne_nonce N t_b (g.exp x_b) P_a x_b))
     · rfl
   rw [hc1, hc2, _root_.add_zero]
   exact one_ne_zero
@@ -1010,6 +989,23 @@ noncomputable abbrev hmqvEphemeral (x : Nonce) : IProp GF :=
 instance hmqvEphemeral_persistent (x : Nonce) : Persistent (hmqvEphemeral (GF := GF) x) :=
   inferInstance
 
+@[rocq_alias cryptis.examples.hmqv.public_den_ephemeral]
+theorem isPublic_den_ephemeral (x : Nonce) (b Y : Term) :
+    hmqvEphemeral (GF := GF) x -∗ isPublic Y -∗
+    ◇ ⌜(x : Term) ∉ (Frac.den (toFrac (log b Y))).vars⌝ := by
+  iintro ⟨-, #Hsx⟩ #HpY
+  by_cases hx : (x : Term) ∈ (Frac.den (toFrac (log b Y))).vars
+  · have hdh := isPublic_publicDh (GF := GF) Y
+    unfold publicDh at hdh
+    ihave ⟨-, #Hdh⟩ := hdh $$ HpY
+    icases Hdh $$ %b with ⟨#Hden, -⟩
+    ihave #Hpx := BigSepFinset.bigSepFinset_mem hx $$ Hden
+    ihave Hf := Hsx $$ Hpx
+    imod Hf with ⟨⟩
+  · imodintro
+    ipureintro
+    exact hx
+
 @[rocq_alias cryptis.public_hmqv_K_eph]
 theorem isPublic_hmqvK_eph (N : Namespace) (g : Term) (t_a t_b : String)
     (p_a x_a p_b x_b : Nonce) (P_a X_a : Term) (gD : g.isDh = false) :
@@ -1091,19 +1087,8 @@ theorem isPublic_hmqvK_honest (N : Namespace) (g : Term) (t_a t_b : String)
       · ileft; iframe H4 H5
       · iright; iframe H2 H6
 
-namespace HL
-
-/-- Compute the HMQV shared secret in HeapLang. -/
-@[rocq_alias cryptis.hmqv_ke]
-def hmqvKE (N : Namespace) (t_a t_b : String) : Val := hl_val%
-  λ p_a x_a P_a X_a P_b X_b,
-    let m_a := &hash (&tag &(encode (Term.ofNamespace (N.@t_a))) (&termOfList (&cons X_a (&cons P_b (none()))))) ;
-    let m_b := &hash (&tag &(encode (Term.ofNamespace (N.@t_b))) (&termOfList (&cons X_b (&cons P_a (none()))))) ;
-    let Y := &tgmul X_b (&texp P_b m_b) ;
-    &texp Y (&tadd x_a (&tmul m_a p_a))
-
 omit [CryptisGS GF] in
-@[rocq_alias cryptis.wp_hmqv_ke]
+@[rocq_alias cryptis.examples.hmqv.wp_hmqv_ke]
 theorem wp_hmqvKE (N : Namespace) (t_a t_b : String)
     (p_a x_a P_a X_a P_b X_b : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (hmqvK N t_a t_b p_a x_a P_a X_a P_b X_b)) ⊢
@@ -1112,21 +1097,17 @@ theorem wp_hmqvKE (N : Namespace) (t_a t_b : String)
   unfold hmqvK hmqvY hmqvS hmqvM
   iintro H
   wp_rec; wp_pures
-  rw [← encode_nil (α := Term)]
-  wp_apply wp_cons; wp_apply wp_cons; wp_apply wp_termOfList; wp_apply wp_tag; wp_apply wp_hash; wp_pures
-  rw [← encode_nil (α := Term)]
-  wp_apply wp_cons; wp_apply wp_cons; wp_apply wp_termOfList; wp_apply wp_tag; wp_apply wp_hash; wp_pures
-  wp_apply wp_texp ⟨_⟩ ⟨P_b⟩
-  wp_apply wp_tgmul ⟨X_b⟩ ⟨_⟩
+  wp_list; wp_term_of_list; wp_tag; wp_hash; wp_pures
+  wp_list; wp_term_of_list; wp_tag; wp_hash; wp_pures
+  wp_apply HL.wp_texp ⟨_⟩ ⟨P_b⟩
+  wp_apply HL.wp_tgmul ⟨X_b⟩ ⟨_⟩
   wp_pures
-  wp_apply wp_tmul ⟨_⟩ ⟨p_a⟩
-  wp_apply wp_tadd ⟨x_a⟩ ⟨_⟩
-  wp_apply wp_texp ⟨_⟩ ⟨_⟩
+  wp_apply HL.wp_tmul ⟨_⟩ ⟨p_a⟩
+  wp_apply HL.wp_tadd ⟨x_a⟩ ⟨_⟩
+  wp_apply HL.wp_texp ⟨_⟩ ⟨_⟩
   simp only [G.coe_smul, G.coe_mul, Term.E.coe_add, Term.E.coe_mul]
   iexact H
 
-end HL
-
 end HMQVIris
 
-end Cryptis
+end CryptisExamples.HMQV

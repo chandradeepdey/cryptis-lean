@@ -268,9 +268,9 @@ theorem wfDh_smul {r : Frac PreTerm} {m : Vec PreTerm PreTerm} (hr : wfFrac r) (
   refine ⟨fun k hk => ?_, fun k => ?_⟩
   · exact hm.1 k fun h0 => hk (by
       show (r • m) k = 0
-      rw [Finsupp.smul_apply, smul_eq_mul, h0, mul_zero])
+      rw [smul_apply, smul_eq_mul, h0, mul_zero])
   · show wfFrac ((r • m) k)
-    rw [Finsupp.smul_apply, smul_eq_mul]
+    rw [smul_apply, smul_eq_mul]
     exact Frac.allVars_mul hr (hm.2 k)
 
 theorem wf_ofVec {m : Vec PreTerm PreTerm} (h : wfDh m) : wf (ofVec m) := by
@@ -362,43 +362,30 @@ private theorem canon_readings {t : PreTerm} (h : Canon t) :
     Frac.AllVars (fun x => Canon x ∧ isMod x = false) (toFrac t) ∧
     (∀ k, toVec t k ≠ 0 → Canon k ∧ isDh k = false) ∧
     (∀ k, Frac.AllVars (fun x => Canon x ∧ isMod x = false) (toVec t k)) := by
+  have hbasis {u : PreTerm} (hc : Canon u) (hd : isDh u = false) :
+      (∀ k, toVec u k ≠ 0 → Canon k ∧ isDh k = false) ∧
+      (∀ k, Frac.AllVars (fun x => Canon x ∧ isMod x = false) (toVec u k)) := by
+    rw [toVec_of_not_isDh hd]
+    refine ⟨fun k hk => ?_, fun k => ?_⟩
+    · simp only [Vec.basis, Finsupp.single_apply] at hk
+      split_ifs at hk with h0
+      · subst h0; exact ⟨hc, hd⟩
+      · exact absurd rfl hk
+    · simp only [Vec.basis, Finsupp.single_apply]
+      split_ifs <;> [exact Frac.allVars_one _; exact Frac.allVars_zero _]
   induction h with
   | free0 o hm hd =>
     have hc : Canon (.op0 o) := .free0 o hm hd
-    rw [toFrac_of_not_isMod hm, toVec_of_not_isDh hd]
-    refine ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, fun k hk => ?_, fun k => ?_⟩
-    · simp only [Vec.basis, Finsupp.single_apply] at hk
-      split_ifs at hk with h0
-      · subst h0; exact ⟨hc, hd⟩
-      · exact absurd rfl hk
-    · simp only [Vec.basis, Finsupp.single_apply]
-      split_ifs
-      · exact Frac.allVars_one _
-      · exact Frac.allVars_zero _
+    rw [toFrac_of_not_isMod hm]
+    exact ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, hbasis hc hd⟩
   | free1 o t hm hd ht _ =>
     have hc : Canon (.op1 o t) := .free1 o t hm hd ht
-    rw [toFrac_of_not_isMod hm, toVec_of_not_isDh hd]
-    refine ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, fun k hk => ?_, fun k => ?_⟩
-    · simp only [Vec.basis, Finsupp.single_apply] at hk
-      split_ifs at hk with h0
-      · subst h0; exact ⟨hc, hd⟩
-      · exact absurd rfl hk
-    · simp only [Vec.basis, Finsupp.single_apply]
-      split_ifs
-      · exact Frac.allVars_one _
-      · exact Frac.allVars_zero _
+    rw [toFrac_of_not_isMod hm]
+    exact ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, hbasis hc hd⟩
   | free2 o t₁ t₂ hm hd ht₁ ht₂ _ _ =>
     have hc : Canon (.op2 o t₁ t₂) := .free2 o t₁ t₂ hm hd ht₁ ht₂
-    rw [toFrac_of_not_isMod hm, toVec_of_not_isDh hd]
-    refine ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, fun k hk => ?_, fun k => ?_⟩
-    · simp only [Vec.basis, Finsupp.single_apply] at hk
-      split_ifs at hk with h0
-      · subst h0; exact ⟨hc, hd⟩
-      · exact absurd rfl hk
-    · simp only [Vec.basis, Finsupp.single_apply]
-      split_ifs
-      · exact Frac.allVars_one _
-      · exact Frac.allVars_zero _
+    rw [toFrac_of_not_isMod hm]
+    exact ⟨Frac.allVars_var.mpr ⟨hc, hm⟩, hbasis hc hd⟩
   | frac r hc hm ih =>
     have htf : toFrac (ofFrac r) = r := toFrac_ofFrac_atoms hm
     refine ⟨by rw [htf]; exact fun x hx => ⟨hc x hx, hm x hx⟩, ?_⟩
@@ -406,17 +393,7 @@ private theorem canon_readings {t : PreTerm} (h : Canon t) :
     · obtain ⟨a, ha, heq⟩ := ofFrac_isDh hd
       rw [heq]
       exact (ih a ha).2
-    · have hnd : isDh (ofFrac r) = false := by simpa using hd
-      rw [toVec_of_not_isDh hnd]
-      refine ⟨fun k hk => ?_, fun k => ?_⟩
-      · simp only [Vec.basis, Finsupp.single_apply] at hk
-        split_ifs at hk with h0
-        · subst h0; exact ⟨.frac r hc hm, hnd⟩
-        · exact absurd rfl hk
-      · simp only [Vec.basis, Finsupp.single_apply]
-        split_ifs
-        · exact Frac.allVars_one _
-        · exact Frac.allVars_zero _
+    · exact hbasis (.frac r hc hm) (by simpa using hd)
   | dh m hkc hkd hvc hvm ihk _ =>
     have htv : toVec (ofVec m) = m := toVec_ofVec_atoms hkd hvm
     refine ⟨?_, by rw [htv]; exact fun k hne => ⟨hkc k hne, hkd k hne⟩,
@@ -474,21 +451,21 @@ private theorem canon_normalize (t : PreTerm) : Canon (normalize t) := by
     · refine .dh _
         (fun k hk => (hdk₁ k fun h0 => hk <| by
           rw [show (SMul.smul (toFrac (normalize t₂)) (toVec (normalize t₁))) k =
-            toFrac (normalize t₂) * toVec (normalize t₁) k from Finsupp.smul_apply _ _ k,
+            toFrac (normalize t₂) * toVec (normalize t₁) k from smul_apply _ _ k,
             h0, mul_zero]).1)
         (fun k hk => (hdk₁ k fun h0 => hk <| by
           rw [show (SMul.smul (toFrac (normalize t₂)) (toVec (normalize t₁))) k =
-            toFrac (normalize t₂) * toVec (normalize t₁) k from Finsupp.smul_apply _ _ k,
+            toFrac (normalize t₂) * toVec (normalize t₁) k from smul_apply _ _ k,
             h0, mul_zero]).2)
         (fun k x hx => by
           have hx' : x ∈ Frac.vars (toFrac (normalize t₂) * toVec (normalize t₁) k) := by
             rwa [show (SMul.smul (toFrac (normalize t₂)) (toVec (normalize t₁))) k =
-              toFrac (normalize t₂) * toVec (normalize t₁) k from Finsupp.smul_apply _ _ k] at hx
+              toFrac (normalize t₂) * toVec (normalize t₁) k from smul_apply _ _ k] at hx
           exact (Frac.allVars_mul hf₂ (hdv₁ k) x hx').1)
         (fun k x hx => by
           have hx' : x ∈ Frac.vars (toFrac (normalize t₂) * toVec (normalize t₁) k) := by
             rwa [show (SMul.smul (toFrac (normalize t₂)) (toVec (normalize t₁))) k =
-              toFrac (normalize t₂) * toVec (normalize t₁) k from Finsupp.smul_apply _ _ k] at hx
+              toFrac (normalize t₂) * toVec (normalize t₁) k from smul_apply _ _ k] at hx
           exact (Frac.allVars_mul hf₂ (hdv₁ k) x hx').2)
 
 /-- Every normalized pre-term is well-formed (fixed by `normalize`). -/

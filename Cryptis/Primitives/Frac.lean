@@ -85,19 +85,19 @@ theorem encode_frac_one : encode (1 : Frac T) = fracOne := by
 @[rocq_alias cryptis.twp_frac_zero]
 theorem twp_fracZero (Ψ : Val → IProp GF) :
     Ψ (encode (0 : Frac T)) ⊢ WP hl(v(&fracZero)) @ s; E [{ Ψ }] := by
-  rw [encode_frac_zero]; iintro H; twp_pures; iexact H
+  rw [encode_frac_zero]; iintro H; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_frac_one]
 theorem twp_fracOne (Ψ : Val → IProp GF) :
     Ψ (encode (1 : Frac T)) ⊢ WP hl(v(&fracOne)) @ s; E [{ Ψ }] := by
-  rw [encode_frac_one]; iintro H; twp_pures; iexact H
+  rw [encode_frac_one]; iintro H; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_frac_var]
 theorem twp_fracVar (x : T) (Ψ : Val → IProp GF) :
     Ψ (encode (Frac.var x)) ⊢ WP hl(&fracVar &(encode x)) @ s; E [{ Ψ }] := by
   rw [Frac.encode_eq, Frac.var, Frac.num_ofPoly, Frac.den_ofPoly, encode_pair, encode_poly_one]
-  iintro H; twp_rec
-  twp_apply twp_polyVar; twp_pures; iexact H
+  iintro H; wp_rec
+  wp_apply twp_polyVar; wp_pures; iexact H
 
 include heqv hlev in
 @[rocq_alias cryptis.twp_frac_make]
@@ -107,24 +107,24 @@ theorem twp_fracMake (p q : Poly T) (Ψ : Val → IProp GF) :
   by_cases hq : q = 0
   · subst hq
     rw [Frac.ofPoly_zero, div_zero, encode_frac_zero]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_zero (T := T)]
-    twp_apply twp_polyEq eqv heqv
-    simp only [_root_.decide_true]; twp_pures; iexact H
+    wp_apply twp_polyEq eqv heqv
+    simp only [_root_.decide_true]; wp_pures; iexact H
   · rw [Frac.encode_eq]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_zero (T := T)]
-    twp_apply twp_polyEq eqv heqv
-    simp only [hq, _root_.decide_false]; twp_pures
-    twp_apply twp_polyCancel eqv lev heqv hlev p q hq
+    wp_apply twp_polyEq eqv heqv
+    simp only [hq, _root_.decide_false]; wp_pures
+    wp_apply twp_polyCancel eqv lev heqv hlev p q hq
     iexact H
 
 @[rocq_alias cryptis.twp_frac_opp]
 theorem twp_fracOpp (f : Frac T) (Ψ : Val → IProp GF) :
     Ψ (encode (-f)) ⊢ WP hl(&fracOpp &(encode f)) @ s; E [{ Ψ }] := by
   rw [Frac.encode_eq (-f), Frac.num_neg, Frac.den_neg, encode_pair, Frac.encode_eq f, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyOpp; twp_pures; iexact H
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyOpp; wp_pures; iexact H
 
 include heqv hlev in
 @[rocq_alias cryptis.twp_frac_add]
@@ -138,12 +138,12 @@ theorem twp_fracAdd (f g : Frac T) (Ψ : Val → IProp GF) :
     rw [div_add_div _ _ hdf hdg, Frac.ofPoly_add, Frac.ofPoly_mul, Frac.ofPoly_mul, Frac.ofPoly_mul]
     ring
   rw [hadd, Frac.encode_eq f, Frac.encode_eq g, encode_pair, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-  twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-  twp_apply twp_polyMul eqv lev heqv hlev
-  twp_apply twp_polyAdd eqv lev heqv hlev
-  twp_apply twp_fracMake eqv lev heqv hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+  wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+  wp_apply twp_polyMul eqv lev heqv hlev
+  wp_apply twp_polyAdd eqv lev heqv hlev
+  wp_apply twp_fracMake eqv lev heqv hlev
   iexact H
 
 include heqv hlev in
@@ -155,10 +155,10 @@ theorem twp_fracMul (f g : Frac T) (Ψ : Val → IProp GF) :
     conv_lhs => rw [Frac.eq_num_div_den f, Frac.eq_num_div_den g]
     rw [div_mul_div_comm, Frac.ofPoly_mul, Frac.ofPoly_mul]
   rw [hmul, Frac.encode_eq f, Frac.encode_eq g, encode_pair, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-  twp_apply twp_polyMul eqv lev heqv hlev
-  twp_apply twp_fracMake eqv lev heqv hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+  wp_apply twp_polyMul eqv lev heqv hlev
+  wp_apply twp_fracMake eqv lev heqv hlev
   iexact H
 
 include heqv hlev in
@@ -169,8 +169,8 @@ theorem twp_fracInv (f : Frac T) (Ψ : Val → IProp GF) :
     conv_lhs => rw [Frac.eq_num_div_den f]
     rw [inv_div]
   rw [hinv, Frac.encode_eq f, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_fracMake eqv lev heqv hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_fracMake eqv lev heqv hlev
   iexact H
 
 include heqv in
@@ -187,13 +187,13 @@ theorem twp_fracEq (f g : Frac T) (Ψ : Val → IProp GF) :
         · simp [hn, hd]
       · simp [hn]
   rw [heq, Frac.encode_eq f, Frac.encode_eq g, encode_pair, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyEq eqv heqv
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyEq eqv heqv
   by_cases hn : Frac.num f = Frac.num g
-  · simp only [hn, decide_true, Bool.true_and]; twp_pures
-    twp_apply twp_polyEq eqv heqv
+  · simp only [hn, decide_true, Bool.true_and]; wp_pures
+    wp_apply twp_polyEq eqv heqv
     iexact H
-  · simp only [hn, decide_false, Bool.false_and]; twp_pures; iexact H
+  · simp only [hn, decide_false, Bool.false_and]; wp_pures; iexact H
 
 end Proofs
 

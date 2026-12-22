@@ -766,13 +766,13 @@ theorem toFrac_log_gone (k : Term) : toFrac (log k gone) = 0 := by
 
 theorem toFrac_log_ginv (k t : Term) : toFrac (log k (ginv t)) = -toFrac (log k t) := by
   apply Frac.map_injective unfold_injective
-  rw [map_unfold_toFrac, preFrac_log, preVec_ginv, Finsupp.neg_apply,
+  rw [map_unfold_toFrac, preFrac_log, preVec_ginv, neg_apply,
     Frac.map_neg unfold_injective, map_unfold_toFrac, preFrac_log]
 
 theorem toFrac_log_gmul (k t₁ t₂ : Term) :
     toFrac (log k (gmul t₁ t₂)) = toFrac (log k t₁) + toFrac (log k t₂) := by
   apply Frac.map_injective unfold_injective
-  rw [map_unfold_toFrac, preFrac_log, preVec_gmul, Finsupp.add_apply,
+  rw [map_unfold_toFrac, preFrac_log, preVec_gmul, add_apply,
     Frac.map_add unfold_injective, map_unfold_toFrac, map_unfold_toFrac, preFrac_log, preFrac_log]
 
 theorem toFrac_log_exp (k t₁ t₂ : Term) :

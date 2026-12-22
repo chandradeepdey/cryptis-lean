@@ -85,10 +85,10 @@ theorem twp_smsTo (X Y : Multiset T) (Ψ : Val → IProp GF) :
     Ψ (encode (SMS.make X Y)) ⊢ WP hl(&smsTo &eqv &(encode X) &(encode Y)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_sms_eq, SMS.posPart_make, SMS.negPart_make, encode_pair]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_msetDifference eqv heqv
-  twp_apply twp_msetDifference eqv heqv
-  twp_pures; iexact H
+  wp_rec; wp_pures
+  wp_apply twp_msetDifference eqv heqv
+  wp_apply twp_msetDifference eqv heqv
+  wp_pures; iexact H
 
 include heqv in
 @[rocq_alias cryptis.twp_sms_eq]
@@ -98,15 +98,15 @@ theorem twp_smsEq (s₁ s₂ : SMS T) (Ψ : Val → IProp GF) :
     cases s₁; cases s₂; simp
   rw [heq, Poly.encode_sms_eq s₁, Poly.encode_sms_eq s₂, encode_pair, encode_pair]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_msetEq eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_msetEq eqv heqv
   by_cases hp : s₁.posPart = s₂.posPart
   · simp only [hp, decide_true, Bool.true_and]
-    twp_pures
-    twp_apply twp_msetEq eqv heqv
+    wp_pures
+    wp_apply twp_msetEq eqv heqv
     iexact H
   · simp only [hp, decide_false, Bool.false_and]
-    twp_pures; iexact H
+    wp_pures; iexact H
 
 omit [DecidableEq T] in
 @[rocq_alias cryptis.twp_sms_inv]
@@ -114,7 +114,7 @@ theorem twp_smsInv (x : SMS T) (Ψ : Val → IProp GF) :
     Ψ (encode (-x)) ⊢ WP hl(&smsInv &(encode x)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_sms_eq x, Poly.encode_sms_eq (-x), SMS.posPart_neg, SMS.negPart_neg, encode_pair, encode_pair]
   iintro H
-  twp_rec; twp_pures; iexact H
+  wp_rec; wp_pures; iexact H
 
 include heqv hlev in
 @[rocq_alias cryptis.twp_sms_disj_union]
@@ -124,10 +124,10 @@ theorem twp_smsDisjUnion (s₁ s₂ : SMS T) (Ψ : Val → IProp GF) :
     rw [← SMS.make_add_make, SMS.make_posPart_negPart, SMS.make_posPart_negPart]
   rw [hadd, Poly.encode_sms_eq s₁, Poly.encode_sms_eq s₂, encode_pair, encode_pair]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_msetDisjUnion lev hlev; twp_pures
-  twp_apply twp_msetDisjUnion lev hlev
-  twp_apply twp_smsTo eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_msetDisjUnion lev hlev; wp_pures
+  wp_apply twp_msetDisjUnion lev hlev
+  wp_apply twp_smsTo eqv heqv
   iexact H
 
 include heqv in
@@ -136,9 +136,9 @@ theorem twp_smsCount (x : T) (m : SMS T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(m.count x)) ⊢ WP hl(&smsCount &eqv &(encode x) &(encode m)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_sms_eq m, encode_pair, SMS.count]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_msetCount eqv heqv; twp_pures
-  twp_apply twp_msetCount eqv heqv; twp_pures
+  wp_rec; wp_pures
+  wp_apply twp_msetCount eqv heqv; wp_pures
+  wp_apply twp_msetCount eqv heqv; wp_pures
   iexact H
 
 end BasicProofs
@@ -178,18 +178,18 @@ private theorem twp_smsFlat (f : T → SMS U) (fv : Val) (l : List T) (Ψ : Val 
                        MSet.toSortedList (f x).negPart ++ acc.2); True }] := by
     iintro %Φ - HΦ
     rw [encode_prod acc]
-    twp_pures
-    twp_apply hfv
+    wp_pures
+    wp_apply hfv
     rw [Poly.encode_sms_eq (f x), encode_pair (f x).posPart, MSet.encode_eq, MSet.encode_eq]
-    twp_pures
-    twp_apply twp_appendLists; twp_pures
-    twp_apply twp_appendLists; twp_pures
+    wp_pures
+    wp_apply twp_appendLists; wp_pures
+    wp_apply twp_appendLists; wp_pures
     iapply HΦ $$ [//]
   rw [← hfold]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val((none(), none())) = encode (([] : List U), ([] : List U)) from rfl]
-  twp_apply twp_foldrList
+  wp_apply twp_foldrList
     (fun (x : T) (acc : List U × List U) =>
       (MSet.toSortedList (f x).posPart ++ acc.1, MSet.toSortedList (f x).negPart ++ acc.2))
     _ l ([], []) hf $$ [//] with -
@@ -216,16 +216,16 @@ theorem twp_smsBind (f : T → SMS U) (fv : Val) (m : SMS T) (Ψ : Val → IProp
         ← Multiset.coe_add, ← Multiset.coe_add]
   rw [hbind, Poly.encode_sms_eq m, encode_pair, MSet.encode_eq, MSet.encode_eq]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_smsFlat f fv _ _ hfv
-  rw [encode_pair]; twp_pures
-  twp_apply twp_smsFlat f fv _ _ hfv
-  rw [encode_pair]; twp_pures
-  twp_apply twp_appendLists
-  twp_apply twp_msetOfList lev hlev; twp_pures
-  twp_apply twp_appendLists
-  twp_apply twp_msetOfList lev hlev
-  twp_apply twp_smsTo eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_smsFlat f fv _ _ hfv
+  wp_pures
+  wp_apply twp_smsFlat f fv _ _ hfv
+  wp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_msetOfList lev hlev; wp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_msetOfList lev hlev
+  wp_apply twp_smsTo eqv heqv
   iexact H
 
 include heqv hlev in
@@ -240,12 +240,12 @@ theorem twp_smsMap (f : T → U) (fv : Val) (m : SMS T) (Ψ : Val → IProp GF)
     rw [← Multiset.map_coe, ← Multiset.map_coe, MSet.coe_toSortedList, MSet.coe_toSortedList]
   rw [hmap, Poly.encode_sms_eq m, encode_pair, MSet.encode_eq, MSet.encode_eq]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_mapList f fv _ (fun x _ => triple_of_twp (hfv x)) $$ [//] with -
-  twp_apply twp_msetOfList lev hlev; twp_pures
-  twp_apply twp_mapList f fv _ (fun x _ => triple_of_twp (hfv x)) $$ [//] with -
-  twp_apply twp_msetOfList lev hlev
-  twp_apply twp_smsTo eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_mapList f fv _ (fun x _ => triple_of_twp (hfv x)) $$ [//] with -
+  wp_apply twp_msetOfList lev hlev; wp_pures
+  wp_apply twp_mapList f fv _ (fun x _ => triple_of_twp (hfv x)) $$ [//] with -
+  wp_apply twp_msetOfList lev hlev
+  wp_apply twp_smsTo eqv heqv
   iexact H
 
 end BindProofs

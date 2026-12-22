@@ -17,6 +17,8 @@ namespace Iris
 
 open Iris.Std ReservationMap
 
+local stepindex Nat
+
 variable {A : Type} [ORA A] {H : Type → Type} [LawfulPartialMap H Pos]
 
 @[rocq_alias cryptis.reservation_map_disj]

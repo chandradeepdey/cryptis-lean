@@ -319,9 +319,9 @@ theorem wp_answered (rs : List (Term × Bool)) :
   have hf (r : Term × Bool) (_ : r ∈ rs) :
       [{ True }] hl(&recKey &(encode r)) [{ RET encode r.1; True }] := by
     iintro %Ψ - HΨ
-    twp_rec
+    wp_rec
     simp only [encode_prod]
-    twp_pures
+    wp_pures
     iapply HΨ $$ [//]
   iintro %Φ - HΦ
   wp_rec
@@ -343,9 +343,9 @@ theorem wp_confirmed (rs : List (Term × Bool)) :
   have hg (r : Term × Bool) (_ : r ∈ rs.filter Prod.snd) :
       [{ True }] hl(&recKey &(encode r)) [{ RET encode r.1; True }] := by
     iintro %Ψ - HΨ
-    twp_rec
+    wp_rec
     simp only [encode_prod]
-    twp_pures
+    wp_pures
     iapply HΨ $$ [//]
   iintro %Φ - HΦ
   wp_rec
@@ -353,27 +353,6 @@ theorem wp_confirmed (rs : List (Term × Bool)) :
   iapply twp.to_wp
   iapply twp_mapList Prod.fst recKey _ hg $$ [//]
   iexact HΦ
-
-@[rocq_alias cryptis.examples.agreement_lib.NoDup_confirmed]
-theorem nodup_confirmed {rs : List (Term × Bool)} (h : (rs.map Prod.fst).Nodup) :
-    ((rs.filter Prod.snd).map Prod.fst).Nodup :=
-  h.sublist ((List.filter_sublist).map _)
-
-@[rocq_alias cryptis.examples.agreement_lib.big_sepL_answered]
-theorem bigSepL_answered (P : Term → IProp GF) (rs : List (Term × Bool)) :
-    ([∗list] r ∈ rs, P r.1) -∗ [∗list] k ∈ rs.map Prod.fst, P k := by
-  induction rs with
-  | nil =>
-    iintro -
-    simp only [List.map_nil]
-    iapply BigSepL.bigSepL_nil.mpr
-    itrivial
-  | cons r rs ih =>
-    iintro ⟨Hr, Hrs⟩
-    simp only [List.map_cons]
-    isplitl [Hr]
-    · iexact Hr
-    · iapply ih $$ Hrs
 
 @[rocq_alias cryptis.examples.agreement_lib.big_sepL_confirmed]
 theorem bigSepL_confirmed (P : Term → IProp GF) (rs : List (Term × Bool)) :

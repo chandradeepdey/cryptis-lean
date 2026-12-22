@@ -30,22 +30,9 @@ theorem then_isLE_trans {cmp : α → α → Ordering}
     {a b c : α} (trans : (cmp a b).isLE → (cmp b c).isLE → (cmp a c).isLE)
     {x y z : Ordering} (h : x.isLE → y.isLE → z.isLE) :
     ((cmp a b).then x).isLE → ((cmp b c).then y).isLE → ((cmp a c).then z).isLE := by
-  simp only [isLE_then_iff_or]
-  rintro (hab | ⟨hab, hx⟩) (hbc | ⟨hbc, hy⟩)
-  · left
-    have hac := trans (by simp [hab]) (by simp [hbc])
-    cases h : cmp a c
-    · rfl
-    · obtain rfl := eq h
-      simp [swap (a := a), hbc, Ordering.swap] at hab
-    · simp [h] at hac
-  · obtain rfl := eq hbc
-    exact .inl hab
-  · obtain rfl := eq hab
-    exact .inl hbc
-  · obtain rfl := eq hab
-    obtain rfl := eq hbc
-    exact .inr ⟨hab, h hx hy⟩
+  have := swap (a := a) (b := b)
+  cases hab : cmp a b <;> cases hbc : cmp b c <;> cases hac : cmp a c <;>
+    grind [Ordering.then, Ordering.isLE, Ordering.swap]
 
 /-- The instance version of `then_isLE_trans`. -/
 theorem compare_then_isLE_trans [Ord α] [Std.TransOrd α] [Std.LawfulEqOrd α] {a b c : α}

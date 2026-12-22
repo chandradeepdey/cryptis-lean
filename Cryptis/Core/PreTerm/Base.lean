@@ -164,27 +164,18 @@ theorem eq_of_cmp_eq : ∀ {a b : PreTerm}, cmp a b = .eq → a = b
   | op0 _, op1 _ _, h | op0 _, op2 _ _ _, h | op1 _ _, op0 _, h | op1 _ _, op2 _ _ _, h
   | op2 _ _ _, op0 _, h | op2 _ _ _, op1 _ _, h => by cases h
 
-theorem cmp_isLE_trans : ∀ {a b c : PreTerm}, (cmp a b).isLE → (cmp b c).isLE → (cmp a c).isLE
-  | op0 _, op0 _, op0 _, h₁, h₂ => Std.TransCmp.isLE_trans (cmp := compare) h₁ h₂
-  | op1 _ _, op1 _ _, op1 _ _, h₁, h₂ =>
-    Ordering.compare_then_isLE_trans cmp_isLE_trans h₁ h₂
-  | op2 _ _ _, op2 _ _ _, op2 _ _ _, h₁, h₂ =>
-    Ordering.compare_then_isLE_trans
+theorem cmp_isLE_trans {a b c : PreTerm} (h₁ : (cmp a b).isLE) (h₂ : (cmp b c).isLE) :
+    (cmp a c).isLE := by
+  cases a <;> cases b <;> cases c
+  · exact Std.TransCmp.isLE_trans (cmp := compare) h₁ h₂
+  case op1.op1.op1 => exact Ordering.compare_then_isLE_trans cmp_isLE_trans h₁ h₂
+  case op2.op2.op2 =>
+    exact Ordering.compare_then_isLE_trans
       (Ordering.then_isLE_trans (cmp := cmp) (cmp_swap _ _) eq_of_cmp_eq cmp_isLE_trans cmp_isLE_trans)
       h₁ h₂
-  | op0 _, op0 _, op1 _ _, _, _ | op0 _, op0 _, op2 _ _ _, _, _
-  | op0 _, op1 _ _, op1 _ _, _, _ | op0 _, op1 _ _, op2 _ _ _, _, _
-  | op0 _, op2 _ _ _, op2 _ _ _, _, _ | op1 _ _, op1 _ _, op2 _ _ _, _, _
-  | op1 _ _, op2 _ _ _, op2 _ _ _, _, _ => rfl
-  | op0 _, op1 _ _, op0 _, h₁, h₂ | op0 _, op2 _ _ _, op0 _, h₁, h₂
-  | op0 _, op2 _ _ _, op1 _ _, h₁, h₂ | op1 _ _, op0 _, op0 _, h₁, h₂
-  | op1 _ _, op0 _, op1 _ _, h₁, h₂ | op1 _ _, op0 _, op2 _ _ _, h₁, h₂
-  | op1 _ _, op2 _ _ _, op0 _, h₁, h₂ | op1 _ _, op2 _ _ _, op1 _ _, h₁, h₂
-  | op2 _ _ _, op0 _, op0 _, h₁, h₂ | op2 _ _ _, op0 _, op1 _ _, h₁, h₂
-  | op2 _ _ _, op0 _, op2 _ _ _, h₁, h₂ | op2 _ _ _, op1 _ _, op0 _, h₁, h₂
-  | op2 _ _ _, op1 _ _, op1 _ _, h₁, h₂ | op2 _ _ _, op1 _ _, op2 _ _ _, h₁, h₂ => by
-    simp only [cmp, consNum] at h₁ h₂
-    first | exact absurd h₁ (by decide) | exact absurd h₂ (by decide)
+  all_goals
+    simp only [cmp, consNum] at h₁ h₂ ⊢
+    first | rfl | exact absurd h₁ (by decide) | exact absurd h₂ (by decide)
 
 instance : Std.TransOrd PreTerm where
   eq_swap := cmp_swap _ _

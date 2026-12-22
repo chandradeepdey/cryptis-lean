@@ -133,8 +133,8 @@ theorem twp_msetOfList (l : List T) (Ψ : Val → IProp GF) :
     Ψ (encode (l : Multiset T)) ⊢ WP hl(&msetOfList &lev &(encode l)) @ s; E [{ Ψ }] := by
   rw [MSet.encode_eq, MSet.toSortedList_eq_mergeSort]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_insertionSort List.leOrd List.leOrd_trans List.leOrd_total List.leOrd_antisymm
+  wp_rec; wp_pures
+  wp_apply twp_insertionSort List.leOrd List.leOrd_trans List.leOrd_total List.leOrd_antisymm
     lev l (fun x y => triple_of_twp (hlev x y)) $$ [//] with -
   iexact H
 
@@ -148,9 +148,9 @@ theorem twp_msetDisjUnion (X Y : Multiset T) (Ψ : Val → IProp GF) :
   rw [heq, MSet.encode_eq (s := _), MSet.toSortedList_eq_mergeSort]
   rw [MSet.encode_eq X, MSet.encode_eq Y]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_appendLists
-  twp_apply twp_insertionSort List.leOrd List.leOrd_trans List.leOrd_total List.leOrd_antisymm
+  wp_rec; wp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_insertionSort List.leOrd List.leOrd_trans List.leOrd_total List.leOrd_antisymm
     lev _ (fun x y => triple_of_twp (hlev x y)) $$ [//] with -
   iexact H
 
@@ -162,13 +162,13 @@ theorem twp_msetDifference (X Y : Multiset T) (Ψ : Val → IProp GF) :
       [{ True }] hl(v(λ y acc, &remList &eqv y acc) &(encode y) &(encode l)) @ s; E
         [{ RET encode (l.erase y); True }] := by
     iintro %Φ - HΦ
-    twp_pures
-    twp_apply twp_remList eqv y l (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+    wp_pures
+    wp_apply twp_remList eqv y l (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
     iapply HΦ $$ [//]
   rw [MSet.encode_eq (X - Y), toSortedList_sub, MSet.encode_eq X, MSet.encode_eq Y]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_foldrList (fun (y : T) (acc : List T) => acc.erase y) _
+  wp_rec; wp_pures
+  wp_apply twp_foldrList (fun (y : T) (acc : List T) => acc.erase y) _
     (MSet.toSortedList Y) (MSet.toSortedList X) hf $$ [//] with -
   iexact H
 
@@ -180,8 +180,8 @@ theorem twp_msetElemOf (x : T) (X : Multiset T) (Ψ : Val → IProp GF) :
     simp [MSet.mem_toSortedList]
   rw [hmem, MSet.encode_eq X]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_memList eqv x (MSet.toSortedList X) (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+  wp_rec; wp_pures
+  wp_apply twp_memList eqv x (MSet.toSortedList X) (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
   iexact H
 
 include heqv in
@@ -192,15 +192,15 @@ theorem twp_msetCount (x : T) (X : Multiset T) (Ψ : Val → IProp GF) :
       [{ True }] hl(v(λ y n, if &eqv &(encode x) y then n + #1 else n) &(encode y) &(encode n)) @ s; E
         [{ RET encode (if x = y then n + 1 else n); True }] := by
     iintro %Φ - HΦ
-    twp_pures
-    twp_apply heqv
+    wp_pures
+    wp_apply heqv
     by_cases h : x = y <;> simp only [h, decide_true, decide_false, ite_true, ite_false] <;>
-      twp_pures <;> iapply HΦ $$ [//]
+      wp_pures <;> iapply HΦ $$ [//]
   rw [MSet.encode_eq X, ← MSet.count_toSortedList, ← foldr_count]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val(#(0 : Int)) = encode (0 : Int) from rfl]
-  twp_apply twp_foldrList (fun (y : T) (n : Int) => if x = y then n + 1 else n) _
+  wp_apply twp_foldrList (fun (y : T) (n : Int) => if x = y then n + 1 else n) _
     (MSet.toSortedList X) (0 : Int) hf $$ [//] with -
   iexact H
 
@@ -212,8 +212,8 @@ theorem twp_msetEq (X Y : Multiset T) (Ψ : Val → IProp GF) :
     decide_eq_decide.mpr ⟨fun h => by rw [h], fun h => MSet.toSortedList_injective h⟩
   rw [heq, MSet.encode_eq X, MSet.encode_eq Y]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_eqList eqv (MSet.toSortedList X) (MSet.toSortedList Y) _ (fun a _ b => heqv a b)
+  wp_rec; wp_pures
+  wp_apply twp_eqList eqv (MSet.toSortedList X) (MSet.toSortedList Y) _ (fun a _ b => heqv a b)
   iexact H
 
 omit [DecidableEq T] in
@@ -227,12 +227,12 @@ theorem twp_msetSize (X : Multiset T) (Ψ : Val → IProp GF) :
   have hf (y : T) (n : Int) :
       [{ True }] hl(v(λ _ n, n + #1) &(encode y) &(encode n)) @ s; E
         [{ RET encode (n + 1); True }] := by
-    iintro %Φ - HΦ; twp_pures; iapply HΦ $$ [//]
+    iintro %Φ - HΦ; wp_pures; iapply HΦ $$ [//]
   rw [MSet.encode_eq X, ← MSet.length_toSortedList, ← hfold]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val(#(0 : Int)) = encode (0 : Int) from rfl]
-  twp_apply twp_foldrList (fun (_ : T) (n : Int) => n + 1) _ (MSet.toSortedList X) (0 : Int) hf
+  wp_apply twp_foldrList (fun (_ : T) (n : Int) => n + 1) _ (MSet.toSortedList X) (0 : Int) hf
     $$ [//] with -
   iexact H
 
@@ -253,8 +253,8 @@ theorem twp_msetLe (X Y : Multiset T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#((compare X Y).isLE)) ⊢ WP hl(&msetLe &eqv &lev &(encode X) &(encode Y)) @ s; E [{ Ψ }] := by
   rw [MSet.encode_eq X, MSet.encode_eq Y]
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_leqList eqv lev (MSet.toSortedList X) (MSet.toSortedList Y)
+  wp_rec; wp_pures
+  wp_apply twp_leqList eqv lev (MSet.toSortedList X) (MSet.toSortedList Y)
     (fun a b => triple_of_twp (heqv a b)) (fun a _ b => triple_of_twp (hlev a b)) $$ [//] with -
   rw [show (compare (MSet.toSortedList X) (MSet.toSortedList Y)).isLE = (compare X Y).isLE from rfl]
   iexact H
@@ -264,30 +264,30 @@ theorem twp_msetGrlexLt (X Y : Multiset T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(decide (MSet.grlexLt X Y))) ⊢
       WP hl(&msetGrlexLt &eqv &lev &(encode X) &(encode Y)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec; twp_pures
-  twp_apply twp_msetSize; twp_pures
-  twp_apply twp_msetSize; twp_pures
+  wp_rec; wp_pures
+  wp_apply twp_msetSize; wp_pures
+  wp_apply twp_msetSize; wp_pures
   by_cases hlt : X.card < Y.card
   · have hltZ : ((X.card : Int) < (Y.card : Int)) := Int.ofNat_lt.mpr hlt
     have hgr : MSet.grlexLt X Y := .inl hlt
     simp only [hltZ, decide_true, hgr]
-    twp_pures; iexact H
+    wp_pures; iexact H
   · have hltZ : ¬ ((X.card : Int) < (Y.card : Int)) := fun h => hlt (Int.ofNat_lt.mp h)
     simp only [hltZ, decide_false]
-    twp_pures
+    wp_pures
     by_cases heqCard : X.card = Y.card
     · have heqZ : ((X.card : Int) = (Y.card : Int)) := congrArg Int.ofNat heqCard
       simp only [heqZ, beq_self_eq_true]
-      twp_pures
-      twp_apply twp_msetEq eqv heqv
+      wp_pures
+      wp_apply twp_msetEq eqv heqv
       by_cases hXY : X = Y
       · subst hXY
         have hgr : ¬ MSet.grlexLt X X := MSet.grlexLt_irrefl X
         simp only [decide_true, hgr, decide_false]
-        twp_pures; iexact H
+        wp_pures; iexact H
       · simp only [hXY, decide_false]
-        twp_pures
-        twp_apply twp_msetLe eqv lev heqv hlev
+        wp_pures
+        wp_apply twp_msetLe eqv lev heqv hlev
         have hcmp : (compare X Y).isLE = decide (MSet.grlexLt X Y) := by
           cases hc : compare X Y with
           | lt =>
@@ -307,7 +307,7 @@ theorem twp_msetGrlexLt (X Y : Multiset T) (Ψ : Val → IProp GF) :
       have hgr : ¬ MSet.grlexLt X Y := by
         rintro (h | ⟨h, _⟩) <;> contradiction
       simp only [hgr, decide_false]
-      twp_pures; iexact H
+      wp_pures; iexact H
 
 private def grlexMinStep (X : Multiset T) (acc : Option (Multiset T)) : Option (Multiset T) :=
   match acc with
@@ -337,20 +337,20 @@ theorem twp_msetGrlexMin (Xs : List (Multiset T)) (Ψ : Val → IProp GF) :
     | none =>
       iintro %Φ - HΦ
       simp only [grlexMinStep, encode_none, encode_some]
-      twp_pures; iapply HΦ $$ [//]
+      wp_pures; iapply HΦ $$ [//]
     | some Y =>
       iintro %Φ - HΦ
       simp only [grlexMinStep, encode_some]
-      twp_pures
-      twp_apply twp_msetGrlexLt eqv lev heqv hlev
+      wp_pures
+      wp_apply twp_msetGrlexLt eqv lev heqv hlev
       by_cases h : MSet.grlexLt Y X <;>
         simp only [h, decide_true, decide_false, ite_true, ite_false, encode_some] <;>
-        twp_pures <;> iapply HΦ $$ [//]
+        wp_pures <;> iapply HΦ $$ [//]
   rw [← hfold]
   iintro H
-  twp_rec; twp_pures
+  wp_rec; wp_pures
   rw [show hl_val(none()) = encode (none : Option (Multiset T)) from rfl]
-  twp_apply twp_foldrList grlexMinStep _ Xs none hf $$ [//] with -
+  wp_apply twp_foldrList grlexMinStep _ Xs none hf $$ [//] with -
   iexact H
 
 end LinearOrderProofs

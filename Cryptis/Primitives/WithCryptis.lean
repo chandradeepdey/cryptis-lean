@@ -94,8 +94,8 @@ theorem twp_isAEncKey (pk : Term) (Ψ : Val → IProp GF) :
       Ψ hl_val(#false)) -∗
     WP hl(&isAEncKey &(encode pk)) @ s; E [{ Ψ }] := by
   iintro #Hm H
-  twp_rec
-  twp_apply twp_hasKeyType .aenc pk
+  wp_rec
+  wp_apply twp_hasKeyType .aenc pk
   cases h : Spec.hasKeyType .aenc pk
   · icases H with ⟨-, H⟩; iexact H
   obtain ⟨k, rfl⟩ := Spec.isKey_eq_some_iff.mp (by simpa [Spec.hasKeyType] using h)
@@ -119,8 +119,8 @@ theorem twp_isADecKey (sk : Term) (Ψ : Val → IProp GF) :
     minted sk -∗ ((∀ sk' : Key .aenc, ⌜sk = sk'⌝ -∗ Ψ hl_val(#true)) ∧ Ψ hl_val(#false)) -∗
     WP hl(&isADecKey &(encode sk)) @ s; E [{ Ψ }] := by
   iintro - H
-  twp_rec
-  twp_apply twp_hasKeyType .adec sk
+  wp_rec
+  wp_apply twp_hasKeyType .adec sk
   cases h : Spec.hasKeyType .adec sk
   · icases H with ⟨-, H⟩; iexact H
   obtain ⟨k, rfl⟩ := Spec.isKey_eq_some_iff.mp (by simpa [Spec.hasKeyType] using h)
@@ -140,8 +140,8 @@ theorem twp_isSEncKey (k : Term) (Ψ : Val → IProp GF) :
     minted k -∗ ((∀ k' : Key .senc, ⌜k = k'⌝ -∗ Ψ hl_val(#true)) ∧ Ψ hl_val(#false)) -∗
     WP hl(&isSEncKey &(encode k)) @ s; E [{ Ψ }] := by
   iintro - H
-  twp_rec
-  twp_apply twp_hasKeyType .senc k
+  wp_rec
+  wp_apply twp_hasKeyType .senc k
   cases h : Spec.hasKeyType .senc k
   · icases H with ⟨-, H⟩; iexact H
   obtain ⟨k, rfl⟩ := Spec.isKey_eq_some_iff.mp (by simpa [Spec.hasKeyType] using h)
@@ -163,8 +163,8 @@ theorem twp_isVerifyKey (pk : Term) (Ψ : Val → IProp GF) :
       Ψ hl_val(#false)) -∗
     WP hl(&isVerifyKey &(encode pk)) @ s; E [{ Ψ }] := by
   iintro #Hm H
-  twp_rec
-  twp_apply twp_hasKeyType .verify pk
+  wp_rec
+  wp_apply twp_hasKeyType .verify pk
   cases h : Spec.hasKeyType .verify pk
   · icases H with ⟨-, H⟩; iexact H
   obtain ⟨k, rfl⟩ := Spec.isKey_eq_some_iff.mp (by simpa [Spec.hasKeyType] using h)
@@ -188,8 +188,8 @@ theorem twp_isSignKey (sk : Term) (Ψ : Val → IProp GF) :
     minted sk -∗ ((∀ sk' : Key .sign, ⌜sk = sk'⌝ -∗ Ψ hl_val(#true)) ∧ Ψ hl_val(#false)) -∗
     WP hl(&isSignKey &(encode sk)) @ s; E [{ Ψ }] := by
   iintro - H
-  twp_rec
-  twp_apply twp_hasKeyType .sign sk
+  wp_rec
+  wp_apply twp_hasKeyType .sign sk
   cases h : Spec.hasKeyType .sign sk
   · icases H with ⟨-, H⟩; iexact H
   obtain ⟨k, rfl⟩ := Spec.isKey_eq_some_iff.mp (by simpa [Spec.hasKeyType] using h)
@@ -228,7 +228,7 @@ instance channel_persistent (c : Val) : Persistent (channel (GF := GF) c) := by
 /-- The invariant of a channel: the list of terms sent so far, all of them public. -/
 @[rocq_alias cryptis.chan_inv]
 noncomputable def chanInv (c : Loc) : IProp GF :=
-  iprop(∃ ts : List Term, c ↦ some (encode ts) ∗ [∗list] t ∈ ts, isPublic t)
+  iprop(∃ ts : List Term, c ↦ encode ts ∗ [∗list] t ∈ ts, isPublic t)
 
 namespace HL
 
@@ -329,11 +329,11 @@ theorem twp_mkNonce_gen (P : Nonce → IProp GF) (Q : Term → IProp GF) (Ψ : V
       Φ a -∗ Ψ (encode (a : Term))) -∗
     WP hl(&mkNonce #()) @ s; E [{ Ψ }] := by
   iintro Hmint Hpost
-  twp_rec
-  twp_apply twp_alloc $$ [//] with %l ⟨-, Htok⟩
+  wp_rec
+  wp_apply twp_alloc $$ [//] with %l ⟨-, Htok⟩
   ihave Hfresh := nonce_alloc P Q ⟨l⟩ $$ Htok
   imod Hmint $$ %⟨l⟩ Hfresh with ⟨#Hm, #Hp, #He, HΦ⟩
-  twp_pures
+  wp_pures
   simp only [Term.encode_nonce]
   iapply Hpost $$ %⟨l⟩ Hm Hp He [] HΦ
   iintro !> %t
@@ -513,8 +513,8 @@ private theorem twp_mkKey (F : Functionality) (Ψ : Val → IProp GF) :
       #()) @ s; ⊤ [{ Ψ }] := by
   iintro #Hctx Hpost
   imod pending_alloc with ⟨%γ, Hpend⟩
-  twp_rec
-  twp_apply twp_mkNonce_freshN ∅ (fun _ => shot γ 1) (fun _ => iprop(False))
+  wp_rec
+  wp_apply twp_mkNonce_freshN ∅ (fun _ => shot γ 1) (fun _ => iprop(False))
       (fun a => {((⟨a⟩ : Key F) : Term)}) $$ Hctx [] [] [Hpost Hpend]
   · iintro %t %ht
     simp at ht
@@ -525,9 +525,9 @@ private theorem twp_mkKey (F : Functionality) (Ψ : Val → IProp GF) :
     isplit <;> iintro #H <;> iexact H
   iintro %a - #Hm #Hp - - Htok
   rw [(bigSepFinset_singleton _).to_eq]
-  twp_pures
-  twp_rec
-  twp_pures
+  wp_pures
+  wp_rec
+  wp_pures
   rw [← Term.encode_key, show encode (Term.key F.keyType ↑a) = encode (Key.mk (F := F) ↑a) from rfl]
   iapply Hpost $$ %⟨a⟩ [] [Hpend] Htok
   · iapply (minted_coe_key ⟨a⟩).mpr $$ Hm
@@ -592,7 +592,7 @@ theorem twp_aenc (sk : Key .aenc) (N : Namespace) (t : Term) (φ : Key .aenc →
     WP hl(&aenc &(encode (Spec.pkey sk)) &(encode (Term.ofNamespace N)) &(encode t)) @ s; E
       [{ Ψ }] := by
   iintro #Hφ #Hmk #Hmt #Hinv HΨ
-  twp_apply twp_aenc'
+  wp_apply twp_aenc'
   iapply HΨ
   unfold Spec.enc
   icases Hinv with (#Hp | ⟨#H, #Ho⟩)
@@ -654,7 +654,7 @@ theorem twp_senc (k : Key .senc) (N : Namespace) (t : Term) (φ : Key .senc → 
     WP hl(&senc &(encode k) &(encode (Term.ofNamespace N)) &(encode t)) @ s; E
       [{ Ψ }] := by
   iintro #Hφ #Hmk #Hmt #Hinv #Ho HΨ
-  twp_apply twp_senc'
+  wp_apply twp_senc'
   iapply HΨ
   unfold Spec.enc
   icases Hinv with (#Hp | #H)
@@ -715,7 +715,7 @@ theorem twp_sign (sk : Key .sign) (N : Namespace) (t : Term) (φ : Key .sign →
     WP hl(&sign &(encode sk) &(encode (Term.ofNamespace N)) &(encode t)) @ s; E
       [{ Ψ }] := by
   iintro #Hφ #Hmk #Ht #Hinv HΨ
-  twp_apply twp_sign'
+  wp_apply twp_sign'
   iapply HΨ
   unfold Spec.enc
   icases Hinv with (#Hp | #H)

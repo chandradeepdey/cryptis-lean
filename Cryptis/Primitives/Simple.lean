@@ -270,7 +270,7 @@ namespace HL
 @[rocq_alias cryptis.twp_tint]
 theorem twp_tint (n : Int) (Ψ : Val → IProp GF) :
     Ψ (encode (Term.int n)) ⊢ WP hl(&tint #n) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; ifinish []
+  iintro H; wp_rec; wp_pures; ifinish []
 
 @[rocq_alias cryptis.wp_tint]
 theorem wp_tint (n : Int) (Ψ : Val → IProp GF) :
@@ -281,7 +281,7 @@ theorem wp_tint (n : Int) (Ψ : Val → IProp GF) :
 theorem twp_toInt (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.toInt t)) ⊢ WP hl(&toInt &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  term_cases t <;> simp_encode [] <;> twp_rec <;> twp_pures <;> ifinish [Spec.toInt]
+  term_cases t <;> simp_encode [] <;> wp_rec <;> wp_pures <;> ifinish [Spec.toInt]
 
 @[rocq_alias cryptis.wp_to_int]
 theorem wp_toInt (t : Term) (Ψ : Val → IProp GF) :
@@ -291,7 +291,7 @@ theorem wp_toInt (t : Term) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_tuple]
 theorem twp_tuple (t₁ t₂ : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Term.pair t₁ t₂)) ⊢ WP hl(&tuple &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; ifinish []
+  iintro H; wp_rec; wp_pures; ifinish []
 
 @[rocq_alias cryptis.wp_tuple]
 theorem wp_tuple (t₁ t₂ : Term) (Ψ : Val → IProp GF) :
@@ -302,7 +302,7 @@ theorem wp_tuple (t₁ t₂ : Term) (Ψ : Val → IProp GF) :
 theorem twp_untuple (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.untuple t)) ⊢ WP hl(&untuple &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  term_cases t <;> simp_encode [] <;> twp_rec <;> twp_pures <;> ifinish [Spec.untuple]
+  term_cases t <;> simp_encode [] <;> wp_rec <;> wp_pures <;> ifinish [Spec.untuple]
 
 @[rocq_alias cryptis.wp_untuple]
 theorem wp_untuple (t : Term) (Ψ : Val → IProp GF) :
@@ -313,14 +313,14 @@ theorem wp_untuple (t : Term) (Ψ : Val → IProp GF) :
 theorem twp_termOfList (ts : List Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.ofList ts)) ⊢ WP hl(&termOfList &(encode ts)) @ s; E [{ Ψ }] := by
   induction ts generalizing Ψ with
-  | nil => iintro H; twp_rec; simp_encode []; twp_pures; ifinish [Spec.ofList_nil]
+  | nil => iintro H; wp_rec; simp_encode []; wp_pures; ifinish [Spec.ofList_nil]
   | cons t ts ih =>
     iintro H
-    twp_rec
+    wp_rec
     simp_encode []
-    twp_pures
-    twp_apply ih
-    twp_smart_apply twp_tuple
+    wp_pures
+    wp_apply ih
+    wp_smart_apply twp_tuple
     ifinish [Spec.ofList_cons]
 
 @[rocq_alias cryptis.wp_term_of_list]
@@ -333,32 +333,32 @@ theorem twp_listOfTerm (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.toList t)) ⊢ WP hl(&listOfTerm &(encode t)) @ s; E [{ Ψ }] := by
   induction hsz : t.tsize using Nat.strong_induction_on generalizing t Ψ with | _ n ih => ?_
   iintro H
-  twp_rec
-  twp_apply twp_eqTerm
+  wp_rec
+  wp_apply twp_eqTerm
   by_cases h0 : t = .int 0
-  · subst h0; simp_encode []; twp_pures; ifinish [Spec.toList]
+  · subst h0; simp_encode []; wp_pures; ifinish [Spec.toList]
   simp only [h0, decide_false]
-  twp_pures
-  twp_apply twp_untuple
+  wp_pures
+  wp_apply twp_untuple
   cases t
   case pair t₁ t₂ =>
     simp_encode [Spec.untuple]
-    twp_pures
-    twp_apply ih t₂.tsize (by subst hsz; simp [Term.tsize_pair]) t₂ _ rfl
+    wp_pures
+    wp_apply ih t₂.tsize (by subst hsz; simp [Term.tsize_pair]) t₂ _ rfl
     cases h : Spec.toList t₂ with
-    | none => simp_encode []; twp_pures; ifinish [Spec.toList, h, Option.map_none]
+    | none => simp_encode []; wp_pures; ifinish [Spec.toList, h, Option.map_none]
     | some ts =>
       simp_encode []
-      twp_pures
-      twp_apply twp_cons
-      twp_pures
+      wp_pures
+      wp_apply twp_cons
+      wp_pures
       ifinish [Spec.toList, h, Option.map_some]
   case int n =>
     have hn : n ≠ 0 := by rintro rfl; exact h0 rfl
     simp_encode [Spec.untuple]
-    twp_pures
+    wp_pures
     ifinish [Spec.toList, hn]
-  all_goals simp_encode [Spec.untuple]; twp_pures; ifinish [Spec.toList]
+  all_goals simp_encode [Spec.untuple]; wp_pures; ifinish [Spec.toList]
 
 @[rocq_alias cryptis.wp_list_of_term]
 theorem wp_listOfTerm (t : Term) (Ψ : Val → IProp GF) :
@@ -373,8 +373,8 @@ theorem twp_listToExp {α : Type _} [Encode α] (xs : List α) (Ψ : Val → IPr
   | cons x xs ih =>
     rw [show listToExp (x :: xs) = hl(v(&(encode x)) :: &(listToExp xs)) from rfl]
     iintro H
-    twp_apply ih
-    twp_apply twp_cons
+    wp_apply ih
+    wp_apply twp_cons
     iexact H
 
 @[rocq_alias cryptis.wp_list]
@@ -385,7 +385,7 @@ theorem wp_listToExp {α : Type _} [Encode α] (xs : List α) (Ψ : Val → IPro
 @[rocq_alias cryptis.twp_tag]
 theorem twp_tag (c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.tag c t)) ⊢ WP hl(&tag &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; twp_apply twp_tuple; ifinish [Spec.tag]
+  iintro H; wp_rec; wp_pures; wp_apply twp_tuple; ifinish [Spec.tag]
 
 @[rocq_alias cryptis.wp_tag]
 theorem wp_tag (c t : Term) (Ψ : Val → IProp GF) :
@@ -396,16 +396,16 @@ theorem wp_tag (c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_untag (c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.untag c t)) ⊢ WP hl(&untag &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
-  twp_apply twp_untuple
+  wp_rec
+  wp_pures
+  wp_apply twp_untuple
   cases t
   case pair c' t =>
     simp_encode [Spec.untuple]
-    twp_pures
-    twp_apply twp_eqTerm
-    by_cases h : c = c' <;> simp_encode [h] <;> twp_pures <;> ifinish [Spec.untag, h]
-  all_goals simp_encode [Spec.untuple]; twp_pures; ifinish [Spec.untag]
+    wp_pures
+    wp_apply twp_eqTerm
+    by_cases h : c = c' <;> simp_encode [h] <;> wp_pures <;> ifinish [Spec.untag, h]
+  all_goals simp_encode [Spec.untuple]; wp_pures; ifinish [Spec.untag]
 
 @[rocq_alias cryptis.wp_untag]
 theorem wp_untag (c t : Term) (Ψ : Val → IProp GF) :
@@ -415,7 +415,7 @@ theorem wp_untag (c t : Term) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_key]
 theorem twp_key (kt : KeyType) (k : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Term.key kt k)) ⊢ WP hl(&(key kt) &(encode k)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; ifinish []
+  iintro H; wp_rec; wp_pures; ifinish []
 
 @[rocq_alias cryptis.wp_key]
 theorem wp_key (kt : KeyType) (k : Term) (Ψ : Val → IProp GF) :
@@ -425,7 +425,7 @@ theorem wp_key (kt : KeyType) (k : Term) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_seal]
 theorem twp_sealed (k t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Term.sealed k t)) ⊢ WP hl(&sealed &(encode k) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; ifinish []
+  iintro H; wp_rec; wp_pures; ifinish []
 
 @[rocq_alias cryptis.wp_seal]
 theorem wp_sealed (k t : Term) (Ψ : Val → IProp GF) :
@@ -435,7 +435,7 @@ theorem wp_sealed (k t : Term) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_hash]
 theorem twp_hash (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Term.hash t)) ⊢ WP hl(&hash &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; ifinish []
+  iintro H; wp_rec; wp_pures; ifinish []
 
 @[rocq_alias cryptis.wp_hash]
 theorem wp_hash (t : Term) (Ψ : Val → IProp GF) :
@@ -464,19 +464,19 @@ theorem wp_deriveSignKey (t : Term) (Ψ : Val → IProp GF) :
 theorem twp_toKey (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.toKey t)) ⊢ WP hl(&toKey &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  term_cases t <;> simp_encode [] <;> twp_rec <;> twp_pures <;> ifinish [Spec.toKey]
+  term_cases t <;> simp_encode [] <;> wp_rec <;> wp_pures <;> ifinish [Spec.toKey]
 
 @[rocq_alias cryptis.twp_open_key]
 theorem twp_openKey (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.openKey t)) ⊢ WP hl(&openKey &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_apply twp_toKey
+  wp_rec
+  wp_apply twp_toKey
   rcases t with _ | _ | _ | ⟨kt, k⟩ | _ | _ | _
   case key =>
-    cases kt <;> simp_encode [Spec.toKey] <;> twp_pures <;>
-      (try (twp_apply twp_key; twp_pures)) <;> ifinish [Spec.openKey]
-  all_goals simp_encode [Spec.toKey]; twp_pures; ifinish [Spec.openKey]
+    cases kt <;> simp_encode [Spec.toKey] <;> wp_pures <;>
+      (try (wp_apply twp_key; wp_pures)) <;> ifinish [Spec.openKey]
+  all_goals simp_encode [Spec.toKey]; wp_pures; ifinish [Spec.openKey]
 
 @[rocq_alias cryptis.twp_open]
 theorem twp_opened (k t : Term) (Ψ : Val → IProp GF) :
@@ -485,17 +485,17 @@ theorem twp_opened (k t : Term) (Ψ : Val → IProp GF) :
   term_cases t
   case sealed kt t =>
     simp_encode []
-    twp_rec
-    twp_pures
-    twp_apply twp_openKey
+    wp_rec
+    wp_pures
+    wp_apply twp_openKey
     cases h : Spec.openKey kt with
-    | none => simp_encode []; twp_pures; ifinish [Spec.opened, h]
+    | none => simp_encode []; wp_pures; ifinish [Spec.opened, h]
     | some k' =>
       simp_encode []
-      twp_pures
-      twp_apply twp_eqTerm
-      by_cases hk : k' = k <;> simp_encode [hk] <;> twp_pures <;> ifinish [Spec.opened, h, hk]
-  all_goals simp_encode []; twp_rec; twp_pures; ifinish [Spec.opened]
+      wp_pures
+      wp_apply twp_eqTerm
+      by_cases hk : k' = k <;> simp_encode [hk] <;> wp_pures <;> ifinish [Spec.opened, h, hk]
+  all_goals simp_encode []; wp_rec; wp_pures; ifinish [Spec.opened]
 
 @[rocq_alias cryptis.wp_open]
 theorem wp_opened (k t : Term) (Ψ : Val → IProp GF) :
@@ -506,7 +506,7 @@ theorem wp_opened (k t : Term) (Ψ : Val → IProp GF) :
 theorem twp_enc (k c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.enc k c t)) ⊢
       WP hl(&enc &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; twp_apply twp_tag; twp_apply twp_sealed; ifinish [Spec.enc]
+  iintro H; wp_rec; wp_pures; wp_apply twp_tag; wp_apply twp_sealed; ifinish [Spec.enc]
 
 @[rocq_alias cryptis.wp_enc]
 theorem wp_enc (k c t : Term) (Ψ : Val → IProp GF) :
@@ -519,15 +519,15 @@ theorem twp_dec (k c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.dec k c t)) ⊢
       WP hl(&dec &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
-  twp_apply twp_opened
+  wp_rec
+  wp_pures
+  wp_apply twp_opened
   cases h : Spec.opened k t with
-  | none => simp_encode []; twp_pures; ifinish [Spec.dec, h, Option.bind_none]
+  | none => simp_encode []; wp_pures; ifinish [Spec.dec, h, Option.bind_none]
   | some t' =>
     simp_encode []
-    twp_pures
-    twp_apply twp_untag
+    wp_pures
+    wp_apply twp_untag
     ifinish [Spec.dec, h, Option.bind_some]
 
 @[rocq_alias cryptis.wp_dec]
@@ -548,7 +548,7 @@ theorem twp_dec_of_openKey {k' k : Term} (hk : Spec.openKey k' = some k) (c t : 
     (Ψ : Val → IProp GF) :
     decPost k' k c t Ψ ⊢ WP hl(&dec &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_dec
+  wp_apply twp_dec
   cases h : Spec.dec k c t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %h
   | some t' =>
@@ -559,7 +559,7 @@ theorem twp_dec_of_openKey {k' k : Term} (hk : Spec.openKey k' = some k) (c t : 
 theorem twp_aenc' (pk c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.enc pk c t)) ⊢
       WP hl(&aenc &(encode pk) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; twp_apply twp_enc; iexact H
+  iintro H; wp_rec; wp_pures; wp_apply twp_enc; iexact H
 
 @[rocq_alias cryptis.wp_aenc']
 theorem wp_aenc' (pk c t : Term) (Ψ : Val → IProp GF) :
@@ -571,7 +571,7 @@ theorem wp_aenc' (pk c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_adec' (sk : Key .aenc) (c t : Term) (Ψ : Val → IProp GF) :
     decPost (Spec.pkey sk) sk c t Ψ ⊢
       WP hl(&adec &(encode sk) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; iapply twp_dec_of_openKey (Spec.openKey_pkey_aenc sk) $$ H
+  iintro H; wp_rec; wp_pures; iapply twp_dec_of_openKey (Spec.openKey_pkey_aenc sk) $$ H
 
 @[rocq_alias cryptis.wp_adec']
 theorem wp_adec' (sk : Key .aenc) (c t : Term) (Ψ : Val → IProp GF) :
@@ -585,7 +585,7 @@ theorem wp_adec' (sk : Key .aenc) (c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_senc' (k c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.enc k c t)) ⊢
       WP hl(&senc &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; twp_apply twp_enc; iexact H
+  iintro H; wp_rec; wp_pures; wp_apply twp_enc; iexact H
 
 @[rocq_alias cryptis.wp_senc']
 theorem wp_senc' (k c t : Term) (Ψ : Val → IProp GF) :
@@ -597,7 +597,7 @@ theorem wp_senc' (k c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_sdec' (k : Key .senc) (c t : Term) (Ψ : Val → IProp GF) :
     decPost k k c t Ψ ⊢
       WP hl(&sdec &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; iapply twp_dec_of_openKey (Spec.openKey_senc k) $$ H
+  iintro H; wp_rec; wp_pures; iapply twp_dec_of_openKey (Spec.openKey_senc k) $$ H
 
 @[rocq_alias cryptis.wp_sdec']
 theorem wp_sdec' (k : Key .senc) (c t : Term) (Ψ : Val → IProp GF) :
@@ -611,7 +611,7 @@ theorem wp_sdec' (k : Key .senc) (c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_sign' (k c t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.enc k c t)) ⊢
       WP hl(&sign &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; twp_apply twp_enc; iexact H
+  iintro H; wp_rec; wp_pures; wp_apply twp_enc; iexact H
 
 @[rocq_alias cryptis.wp_sign']
 theorem wp_sign' (k c t : Term) (Ψ : Val → IProp GF) :
@@ -623,7 +623,7 @@ theorem wp_sign' (k c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_verify' (sk : Key .sign) (c t : Term) (Ψ : Val → IProp GF) :
     decPost sk (Spec.pkey sk) c t Ψ ⊢
       WP hl(&verify &(encode (Spec.pkey sk)) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures; iapply twp_dec_of_openKey (Spec.openKey_sign sk) $$ H
+  iintro H; wp_rec; wp_pures; iapply twp_dec_of_openKey (Spec.openKey_sign sk) $$ H
 
 @[rocq_alias cryptis.wp_verify']
 theorem wp_verify' (sk : Key .sign) (c t : Term) (Ψ : Val → IProp GF) :
@@ -637,13 +637,13 @@ theorem wp_verify' (sk : Key .sign) (c t : Term) (Ψ : Val → IProp GF) :
 theorem twp_pkey (k : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.pkey k)) ⊢ WP hl(&pkey &(encode k)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_apply twp_toKey
+  wp_rec
+  wp_apply twp_toKey
   rcases k with _ | _ | _ | ⟨kt, k⟩ | _ | _ | _
   case key =>
-    cases kt <;> simp_encode [Spec.toKey] <;> twp_pures <;> (try twp_apply twp_key) <;>
+    cases kt <;> simp_encode [Spec.toKey] <;> wp_pures <;> (try wp_apply twp_key) <;>
       ifinish [Spec.pkey]
-  all_goals simp_encode [Spec.toKey]; twp_pures; ifinish [Spec.pkey]
+  all_goals simp_encode [Spec.toKey]; wp_pures; ifinish [Spec.pkey]
 
 @[rocq_alias cryptis.wp_pkey]
 theorem wp_pkey (k : Term) (Ψ : Val → IProp GF) :
@@ -654,9 +654,9 @@ theorem wp_pkey (k : Term) (Ψ : Val → IProp GF) :
 theorem twp_isKey (t : Term) (Ψ : Val → IProp GF) :
     Ψ (encode (Spec.isKey t)) ⊢ WP hl(&isKey &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_apply twp_toKey
-  cases t <;> simp_encode [Spec.toKey] <;> twp_pures <;> ifinish [Spec.isKey]
+  wp_rec
+  wp_apply twp_toKey
+  cases t <;> simp_encode [Spec.toKey] <;> wp_pures <;> ifinish [Spec.isKey]
 
 @[rocq_alias cryptis.wp_is_key]
 theorem wp_isKey (t : Term) (Ψ : Val → IProp GF) :
@@ -668,13 +668,13 @@ theorem twp_hasKeyType (kt : KeyType) (t : Term) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(Spec.hasKeyType kt t)) ⊢
       WP hl(&hasKeyType &(encode kt) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
-  twp_apply twp_isKey
+  wp_rec
+  wp_pures
+  wp_apply twp_isKey
   unfold Spec.hasKeyType
   cases h : Spec.isKey t with
-  | none => simp_encode []; twp_pures; ifinish []
-  | some kt' => cases kt <;> cases kt' <;> simp_encode [] <;> twp_pures <;> ifinish []
+  | none => simp_encode []; wp_pures; ifinish []
+  | some kt' => cases kt <;> cases kt' <;> simp_encode [] <;> wp_pures <;> ifinish []
 
 @[rocq_alias cryptis.wp_has_key_type]
 theorem wp_hasKeyType (kt : KeyType) (t : Term) (Ψ : Val → IProp GF) :

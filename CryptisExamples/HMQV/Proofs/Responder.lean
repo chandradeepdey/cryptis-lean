@@ -52,54 +52,37 @@ variable [HmqvGS GF]
 
 /-- What the responder keeps between its two messages. -/
 @[rocq_alias cryptis.examples.hmqv.resp_state]
-noncomputable abbrev respState (N : Namespace) (Pa Xa : Term) (pb xb : Nonce) : IProp GF :=
-  iprop(⌜Pa ≠ Term.gone⌝ ∗ ⌜(respSI Pa Xa pb xb).secret ≠ Term.gone⌝ ∗ hmqvEphemeral xb ∗
+noncomputable abbrev respState (N : Namespace) (Xa : Term) (pb xb : Nonce) : IProp GF :=
+  iprop(⌜apart g pb xb Xa⌝ ∗ hmqvEphemeral xb ∗
     usage (g.exp xb) N ∗ termToken (g.exp xb) ↑(hmqvN.@"ready") ∗
     termToken (g.exp xb) ↑(hmqvN.@"compromised"))
 
-set_option hygiene false in
-/-- Return `none` from a failed run, giving back the resource `R` lent to the hook. -/
-local macro "protocol_failure" : tactic =>
-  `(tactic| (
-    (try wp_pures)
-    iapply Hpost $$ %none
-    ileft
-    icases Hhook with ⟨H, -⟩
-    iframe H
-    ipureintro; rfl))
-
-/-- The responder answers whatever long-term key `Pa` it is given. The hook runs only if the
-responder answers, so a caller that lends it `R` gets `R` back otherwise. -/
+/-- The responder answers whatever long-term key `Pa` it is given. -/
 @[rocq_alias cryptis.examples.hmqv.wp_responder_accept]
 theorem wp_responderAccept (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace)
-    (φ : SessInfo → Role → IProp GF) (ρ ψ : SessInfo → IProp GF) (R : IProp GF) :
+    (φ : SessInfo → Role → IProp GF) (ρ ψ : SessInfo → IProp GF) :
     {{ channel c ∗ cryptisCtx ∗ hmqvCtx ∗ hmqvPred N φ ρ ∗ isPublic Pa ∗ isPublic Xa ∗
         hmqvKey pb ∗
-        (R ∧ ∀ xb : Nonce, termToken (respSI Pa Xa pb xb).respShare (⊤ \ ↑hmqvN) ={⊤}=∗
+        (∀ xb : Nonce, termToken (respSI Pa Xa pb xb).respShare (⊤ \ ↑hmqvN) ={⊤}=∗
           φ (respSI Pa Xa pb xb) .init ∗ ψ (respSI Pa Xa pb xb)) }}
       hl(&responderAccept &c &(encode (pb : Term)) &(encode (g.exp pb)) &(encode Xa) &(encode Pa)
         &(encode (ofNamespace N)))
-    {{ (r : Option Term), RET encode r;
-      ⌜r = none⌝ ∗ R ∨ ∃ xb : Nonce, ⌜r = some (respSI Pa Xa pb xb).secret⌝ ∗
-        respState N Pa Xa pb xb ∗ ψ (respSI Pa Xa pb xb) }} := by
+    {{ (xb : Nonce), RET encode (respSI Pa Xa pb xb).secret;
+      respState N Xa pb xb ∗ ψ (respSI Pa Xa pb xb) }} := by
   iintro %Ψ ⟨#Hc, #Hctx, ⟨#Hm2, -, -⟩, #Hφ, #HPa, #HXa, #Hpb, Hhook⟩ Hpost
   ihave ⟨#Hmpb, -⟩ := Hpb
   ihave #HPb := isPublic_of_hmqvKey pb $$ Hpb
   wp_rec
   wp_pures
-  wp_eq_term eP
-  · protocol_failure
-  wp_pures
-  wp_apply wp_mkEphemeral $$ Hctx with %xb #Hephxb #HXb Hready Huse Hcomp HtokXb
+  wp_apply wp_mkEphemeral pb $$ Hctx Hmpb with %xb %hxb #Hephxb #HXb Hready Huse Hcomp HtokXb
+  imod isPublic_den_ephemeral xb g Xa $$ Hephxb HXa with %hdenb
+  have hapb : apart g pb xb Xa := ⟨hxb, hdenb⟩
   ihave ⟨⟨#Hmxb, -⟩, -⟩ := Hephxb
   wp_pures
   wp_apply HL.wp_texp_exp
   wp_pures
-  wp_apply HL.wp_hmqvKE
+  wp_apply wp_hmqvKE
   wp_pures
-  wp_eq_term nσ
-  · protocol_failure
-  icases Hhook with ⟨-, Hhook⟩
   imod Hhook $$ %xb HtokXb with ⟨Hgift, Hψ⟩
   imod hmqvReady_alloc (respSI Pa Xa pb xb) .init $$ Hφ Hgift with #Hreadyb
   imod termMeta_set N Std.LawfulSet.subset_refl $$ Huse with #Huse
@@ -126,17 +109,14 @@ theorem wp_responderAccept (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace)
       iframe Hpb Hephxb Huse Hreadyb
       isplit <;> ipureintro
       · rfl
-      · exact eP
+      · exact hapb
   wp_pures
   imodintro
-  iapply Hpost $$ %(some _)
-  iright
-  iexists xb
+  iapply Hpost $$ %xb
   unfold respState
   iframe Hψ Hephxb Huse Hready Hcomp
-  isplit <;> ipureintro
-  · rfl
-  · exact ⟨eP, nσ⟩
+  ipureintro
+  exact hapb
 
 set_option hygiene false in
 /-- Return `none` from a failed run. -/
@@ -147,14 +127,14 @@ local macro "protocol_failure" : tactic =>
 theorem wp_responderFinish (c : Val) (Pa Xa : Term) (pb xb : Nonce) (N : Namespace)
     (φ : SessInfo → Role → IProp GF) (ρ : SessInfo → IProp GF) :
     {{ channel c ∗ cryptisCtx ∗ hmqvCtx ∗ hmqvPred N φ ρ ∗ isPublic Pa ∗ isPublic Xa ∗
-        hmqvKey pb ∗ respState N Pa Xa pb xb }}
+        hmqvKey pb ∗ respState N Xa pb xb }}
       hl(&responderFinish &c &(encode (respSI Pa Xa pb xb).secret)
         &(encode (ofNamespace N)))
     {{ (r : Option Term), RET encode r;
       ⌜r = none⌝ ∨ ⌜r = some ↑(respSI Pa Xa pb xb).key⌝ ∗ session ρ .resp (respSI Pa Xa pb xb) ∗
         (compromised .resp (respSI Pa Xa pb xb) ∨ φ (respSI Pa Xa pb xb) .resp) }} := by
   iintro %Ψ ⟨#Hc, #Hctx, ⟨-, #Hm3, #Hkey⟩, #Hφ, #HPa, #HXa, #Hpb,
-    ⟨%nPa, %nσ, #Hephxb, #Huse, Hready, Hcomp⟩⟩ Hpost
+    ⟨%hapb, #Hephxb, #Huse, Hready, Hcomp⟩⟩ Hpost
   ihave ⟨#Hmpb, -⟩ := Hpb
   ihave ⟨⟨#Hmxb, -⟩, #Hsxb⟩ := Hephxb
   ihave ⟨#Hxb, -⟩ := Hephxb
@@ -208,27 +188,57 @@ theorem wp_responderFinish (c : Val) (Pa Xa : Term) (pb xb : Nonce) (N : Namespa
             imod Hf with ⟨⟩
       · ileft
         iexact Hcomp
-    · icases Hauth with ⟨%pa, %xa, %Pb', %Xb', %N', %e, %nPb', #Hpa, #Hephxa, #Hreadya⟩
+    · icases Hauth with ⟨%pa, %xa, %Pb', %Xb', %N', %e, %hapa, #Hpa, #Hephxa, #Hreadya⟩
       obtain ⟨eσ, rfl⟩ : hmqvK hmqvN "resp" "init" pb xb (g.exp pb) (g.exp xb) Pa Xa =
           hmqvK hmqvN "init" "resp" pa xa (g.exp pa) (g.exp xa) Pb' Xb' ∧ N = N' := by
         simpa [Spec.ofList_inj] using e
-      obtain ⟨rfl, rfl, rfl, rfl⟩ := hmqvK_inj' isDh_g init_ne_resp.symm nPa nPb' nσ eσ
-      imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
-      imod Hreadya $$ %φ %ρ Hφ Hready with Hres
-      rw [initSI_eq_respSI]
-      ihave ⟨#Hrel, #Hok⟩ := honest_session N φ ρ pa pb xa xb $$ Hkey Hφ Hpa Hpb
-        Hephxa Hephxb Huse Hmk
-      imodintro
-      isplitr [Hres]
-      · unfold session
-        iframe Hmk Hrel
-        iright
-        iframe Hok
-        iintro !> #Hc
-        icases termMeta_agree $$ Hc Hncomp with %h
-        exact absurd h (by decide)
-      · iright
-        iexact Hres
+      by_cases hPa : Pa = g.exp pa
+      · subst hPa
+        have nPb := hmqvK_apart_ne_one isDh_g init_ne_resp.symm hapa eσ
+        obtain ⟨_, rfl, rfl, rfl⟩ := hmqvK_inj_cross isDh_g init_ne_resp.symm nPb eσ
+        imod termMeta_set false Std.LawfulSet.subset_refl $$ Hcomp with #Hncomp
+        imod Hreadya $$ %φ %ρ Hφ Hready with Hres
+        rw [initSI_eq_respSI]
+        ihave ⟨#Hrel, #Hok⟩ := honest_session N φ ρ pa pb xa xb $$ Hkey Hφ Hpa Hpb
+          Hephxa Hephxb Huse Hmk
+        imodintro
+        isplitr [Hres]
+        · unfold session
+          iframe Hmk Hrel
+          iright
+          iframe Hok
+          isplit
+          · iintro !> #Hc
+            icases termMeta_agree $$ Hc Hncomp with %h
+            exact absurd h (by decide)
+          · ipureintro
+            exact ⟨pa, xa, pb, xb, rfl⟩
+        · iright
+          iexact Hres
+      · have hnv : ¬ vetted Pa := by
+          rintro ⟨p, rfl⟩
+          have nPb := hmqvK_apart_ne_one isDh_g init_ne_resp.symm hapa eσ
+          obtain ⟨rfl, _, _, _⟩ := hmqvK_inj_cross isDh_g init_ne_resp.symm nPb eσ
+          exact hPa rfl
+        ihave #Hpk := isPublic_unvetted .resp (respSI Pa Xa pb xb) $$ Hkey Hmk []
+        · ipureintro
+          exact ⟨pb, xb, Pa, Xa, hapb, hnv, rfl⟩
+        imod termMeta_set true Std.LawfulSet.subset_refl $$ Hcomp with #Hcomp
+        imodintro
+        isplit
+        · unfold session
+          iframe Hmk
+          isplit
+          · iintro !> -
+            iexact Hpk
+          · ileft
+            iframe Hcomp Hpk
+            iintro !> %p %e -
+            iexfalso
+            ipureintro
+            exact hnv ⟨p, e⟩
+        · ileft
+          iexact Hcomp
   imod Hsess with ⟨#Hsess, Hres⟩
   wp_apply wp_sessionKey
   wp_pures
@@ -254,18 +264,8 @@ theorem wp_responderConfirm (c : Val) (Pa Xa : Term) (pb : Nonce) (N : Namespace
   iintro %Ψ ⟨#Hc, #Hctx, #Hhmqv, #Hφ, #HPa, #HXa, #Hpb, Hhook⟩ Hpost
   wp_rec
   wp_pures
-  wp_apply wp_responderAccept c Pa Xa pb N φ ρ ψ iprop(True) $$ [Hhook]
-    with %r (⟨%rfl, -⟩ | ⟨%xb, %rfl, Hstate, Hψ⟩)
-  · iframe Hc Hctx Hhmqv Hφ HPa HXa Hpb
-    isplit
-    · itrivial
-    · iexact Hhook
-  · wp_expr_simp
-    wp_pures
-    iapply Hpost $$ %none
-    ileft
-    ipureintro; rfl
-  wp_expr_simp
+  wp_apply wp_responderAccept c Pa Xa pb N φ ρ ψ $$ [Hhook] with %xb ⟨Hstate, Hψ⟩
+  · iframe Hc Hctx Hhmqv Hφ HPa HXa Hpb Hhook
   wp_pures
   wp_apply wp_responderFinish c Pa Xa pb xb N φ ρ $$ [Hstate] with %r (%rfl | ⟨%rfl, #Hsess, Hres⟩)
   · iframe Hc Hctx Hhmqv Hφ HPa HXa Hpb Hstate

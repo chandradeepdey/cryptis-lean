@@ -4,12 +4,12 @@ defaultTargets = ["Cryptis", "CryptisExamples"]
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
-rev = "v4.36.0"
+rev = "v4.37.1"
 
 [[require]]
 name = "iris"
 git = "https://github.com/leanprover-community/iris-lean"
-rev = "abed948c1bfec5781c22a65b4a0274117463d228"
+rev = "dcaf9699e025544948d6a7fc3788089be6482e13"
 subDir = "Iris"
 
 [[lean_lib]]

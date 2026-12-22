@@ -103,7 +103,7 @@ local bi (IProp GF)
 /-- The flag `l` records whether both long-term private keys are public or secret. -/
 @[rocq_alias cryptis.examples.hmqv.games.forward_secrecy.game_inv]
 abbrev gameInv (l : Loc) (pa pb : Nonce) : IProp GF :=
-  iprop(∃ b : Bool, l ↦ some hl_val(#b) ∗
+  iprop(∃ b : Bool, l ↦ hl_val(#b) ∗
     if b then isPublic (pa : Term) ∗ isPublic (pb : Term)
     else secret (pa : Term) ∗ secret (pb : Term))
 

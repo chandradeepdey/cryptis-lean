@@ -171,12 +171,13 @@ theorem wp_doResp (c : Val) (pa pb : Nonce) :
   wp_expr_simp
   ihave #Hsk : ◇ □ (isPublic (respSI (g.exp pa) Xa pb xb).key →
       ▷ ▷ □ released (respSI (g.exp pa) Xa pb xb)) $$ []
-  · icases Hsess with ⟨-, -, (⟨-, -, #Hl⟩ | ⟨-, #Hok⟩)⟩
-    · imod Hl $$ %pa %rfl Hpa with #Hp
+  · icases session_cases $$ Hsess with (#Hc | #Hnc)
+    · icases session_compromised $$ Hsess Hc with ⟨-, #Hl⟩
+      imod Hl $$ %pa %rfl Hpa with #Hp
       ihave Hf := Hspa $$ Hp
       imod Hf with ⟨⟩
     · imodintro
-      iexact Hok
+      iapply session_ok $$ Hsess Hnc
   imod Hsk with #Hsk
   ihave Htok := termToken_drop (E1 := ↑gameN) (by solve_ndisj) $$ Htok
   wp_pures

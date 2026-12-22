@@ -274,13 +274,13 @@ include heqv in
 private theorem meqP (m n : Multiset T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(decide (m = n))) ⊢
       WP hl(v(λ X Y, &msetEq &eqv X Y) &(encode m) &(encode n)) @ s; E [{ Ψ }] := by
-  iintro H; twp_pures; twp_apply twp_msetEq eqv heqv; iexact H
+  iintro H; wp_pures; wp_apply twp_msetEq eqv heqv; iexact H
 
 include heqv hlev in
 private theorem mleP (m n : Multiset T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#((compare m n).isLE)) ⊢
       WP hl(v(λ X Y, &msetLe &eqv &lev X Y) &(encode m) &(encode n)) @ s; E [{ Ψ }] := by
-  iintro H; twp_pures; twp_apply twp_msetLe eqv lev heqv hlev; iexact H
+  iintro H; wp_pures; wp_apply twp_msetLe eqv lev heqv hlev; iexact H
 
 include heqv in
 @[rocq_alias cryptis.twp_poly_coeff]
@@ -288,8 +288,8 @@ theorem twp_polyCoeff (m : Multiset T) (p : Poly T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(p.coeff m.toFinsupp)) ⊢
       WP hl(&polyCoeff &eqv &(encode m) &(encode p)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_eq, ← Poly.count_toSMS]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_smsCount _ (meqP eqv heqv)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_smsCount _ (meqP eqv heqv)
   iexact H
 
 @[rocq_alias cryptis.twp_poly_mono]
@@ -298,31 +298,31 @@ theorem twp_polyMono (m : Multiset T) (Ψ : Val → IProp GF) :
   have heq : encode (Poly.mono m) = hl_val((some((&(encode m), none())), none())) := by
     simp [Poly.encode_eq, Poly.encode_sms_eq, MSet.encode_eq]
   rw [heq]
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   rw [show hl_val(none()) = encode ([] : List (Multiset T)) from rfl]
-  twp_apply twp_cons m ([] : List (Multiset T))
+  wp_apply twp_cons m ([] : List (Multiset T))
   rw [encode_cons, encode_nil]
-  twp_pures; iexact H
+  wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_poly_zero]
 theorem twp_polyZero (Ψ : Val → IProp GF) :
     Ψ (encode (0 : Poly T)) ⊢ WP hl(v(&polyZero)) @ s; E [{ Ψ }] := by
-  rw [encode_poly_zero (T := T)]; iintro H; twp_pures; iexact H
+  rw [encode_poly_zero (T := T)]; iintro H; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_poly_one]
 theorem twp_polyOne (Ψ : Val → IProp GF) :
     Ψ (encode (1 : Poly T)) ⊢ WP hl(v(&polyOne)) @ s; E [{ Ψ }] := by
-  rw [encode_poly_one]; iintro H; twp_pures; iexact H
+  rw [encode_poly_one]; iintro H; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_poly_var]
 theorem twp_polyVar (x : T) (Ψ : Val → IProp GF) :
     Ψ (encode (MvPolynomial.X x : Poly T)) ⊢ WP hl(&polyVar &(encode x)) @ s; E [{ Ψ }] := by
   rw [← Poly.mono_singleton]
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   rw [show hl_val(none()) = encode ([] : List T) from rfl]
-  twp_apply twp_cons x ([] : List T)
+  wp_apply twp_cons x ([] : List T)
   rw [show encode ([x] : List T) = encode ({x} : Multiset T) by simp [MSet.encode_eq]]
-  twp_apply twp_polyMono
+  wp_apply twp_polyMono
   iexact H
 
 include heqv hlev in
@@ -330,16 +330,16 @@ include heqv hlev in
 theorem twp_polyAdd (p q : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (p + q)) ⊢ WP hl(&polyAdd &eqv &lev &(encode p) &(encode q)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_eq (p + q), Poly.toSMS_add, Poly.encode_eq p, Poly.encode_eq q]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_smsDisjUnion _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_smsDisjUnion _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
   iexact H
 
 @[rocq_alias cryptis.twp_poly_opp]
 theorem twp_polyOpp (p : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (-p)) ⊢ WP hl(&polyOpp &(encode p)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_eq (-p), Poly.toSMS_neg, Poly.encode_eq p]
-  iintro H; twp_rec
-  twp_apply twp_smsInv
+  iintro H; wp_rec
+  wp_apply twp_smsInv
   iexact H
 
 include heqv hlev in
@@ -347,14 +347,14 @@ include heqv hlev in
 theorem twp_polyMul (p q : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (p * q)) ⊢ WP hl(&polyMul &eqv &lev &(encode p) &(encode q)) @ s; E [{ Ψ }] := by
   rw [Poly.encode_eq (p * q), Poly.toSMS_mul, Poly.encode_eq p, Poly.encode_eq q]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_smsBind _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_smsBind _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
     (fun m => (Poly.toSMS q).map (fun n => m + n)) _ _ _ (fun m Φ => by
-      iintro HΦ; twp_pures
-      twp_apply twp_smsMap _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
+      iintro HΦ; wp_pures
+      wp_apply twp_smsMap _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
         (fun n => m + n) _ _ _ (fun n Φ' => by
-          iintro HΦ'; twp_pures
-          twp_apply twp_msetDisjUnion lev hlev
+          iintro HΦ'; wp_pures
+          wp_apply twp_msetDisjUnion lev hlev
           iexact HΦ')
       iexact HΦ)
   iexact H
@@ -366,8 +366,8 @@ theorem twp_polyEq (p q : Poly T) (Ψ : Val → IProp GF) :
   have heq : decide (p = q) = decide (Poly.toSMS p = Poly.toSMS q) :=
     decide_eq_decide.mpr ⟨fun h => by rw [h], fun h => Poly.toSMS_injective h⟩
   rw [heq, Poly.encode_eq p, Poly.encode_eq q]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_smsEq _ (meqP eqv heqv)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_smsEq _ (meqP eqv heqv)
   iexact H
 
 include heqv hlev in
@@ -383,17 +383,15 @@ theorem twp_polyConst (z : Int) (Ψ : Val → IProp GF) :
         List.count_replicate, List.count_replicate, MvPolynomial.coeff_C]
     by_cases hm : m = 0
     · subst hm; simp; omega
-    · have hne : (0 : T →₀ ℕ) ≠ m.toFinsupp := fun h =>
-        hm (Multiset.toFinsupp.injective (by simpa using h.symm))
-      simp [hne, Ne.symm hm]
+    · simp [hm, Ne.symm hm]
   rw [Poly.encode_eq, hsms]
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   rw [show hl_val([]) = encode (0 : Multiset T) from encode_mset_zero.symm]
-  twp_apply twp_replicateList (-z) (0 : Multiset T)
-  twp_apply twp_msetOfList _ (mleP eqv lev heqv hlev)
-  twp_apply twp_replicateList z (0 : Multiset T)
-  twp_apply twp_msetOfList _ (mleP eqv lev heqv hlev)
-  twp_apply twp_smsTo _ (meqP eqv heqv)
+  wp_apply twp_replicateList (-z) (0 : Multiset T)
+  wp_apply twp_msetOfList _ (mleP eqv lev heqv hlev)
+  wp_apply twp_replicateList z (0 : Multiset T)
+  wp_apply twp_msetOfList _ (mleP eqv lev heqv hlev)
+  wp_apply twp_smsTo _ (meqP eqv heqv)
   iexact H
 
 include heqv hlev in
@@ -401,9 +399,9 @@ include heqv hlev in
 theorem twp_polySub (p q : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (p - q)) ⊢ WP hl(&polySub &eqv &lev &(encode p) &(encode q)) @ s; E [{ Ψ }] := by
   rw [sub_eq_add_neg]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyOpp
-  twp_apply twp_polyAdd eqv lev heqv hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyOpp
+  wp_apply twp_polyAdd eqv lev heqv hlev
   iexact H
 
 include hlev in
@@ -415,9 +413,9 @@ theorem twp_polyVpow (x : T) (k : Nat) (Ψ : Val → IProp GF) :
       ((List.replicate (k : Int).toNat x : List T) : Multiset T) := by
     simp [Multiset.coe_replicate]
   rw [hrep]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_replicateList (k : Int) x
-  twp_apply twp_msetOfList lev hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_replicateList (k : Int) x
+  wp_apply twp_msetOfList lev hlev
   iexact H
 
 omit [Encode T] in
@@ -476,19 +474,19 @@ theorem twp_polyDeg (x : T) (p : Poly T) (Ψ : Val → IProp GF) :
         [{ RET encode (if n < (m.count x : Int) then (m.count x : Int) else n); True }] := by
     by_cases h : n < (m.count x : Int)
     · simp only [h, ite_true]
-      iintro %Φ - HΦ; twp_pures
-      twp_apply twp_msetCount eqv heqv; twp_pures
-      simp only [decide_eq_true h]; twp_pures; iapply HΦ $$ [//]
+      iintro %Φ - HΦ; wp_pures
+      wp_apply twp_msetCount eqv heqv; wp_pures
+      simp only [decide_eq_true h]; wp_pures; iapply HΦ $$ [//]
     · simp only [h, ite_false]
-      iintro %Φ - HΦ; twp_pures
-      twp_apply twp_msetCount eqv heqv; twp_pures
-      simp only [decide_eq_false h]; twp_pures; iapply HΦ $$ [//]
+      iintro %Φ - HΦ; wp_pures
+      wp_apply twp_msetCount eqv heqv; wp_pures
+      simp only [decide_eq_false h]; wp_pures; iapply HΦ $$ [//]
   rw [← hmax, ← hfold, Poly.encode_eq p, Poly.encode_sms_eq, encode_pair,
       MSet.encode_eq, MSet.encode_eq]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_appendLists; twp_pures
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_appendLists; wp_pures
   rw [show hl_val(#(0 : Int)) = encode (0 : Int) from rfl]
-  twp_apply twp_foldrList
+  wp_apply twp_foldrList
     (fun (m : Multiset T) (n : Int) => if n < (m.count x : Int) then (m.count x : Int) else n)
     _ _ (0 : Int) hf $$ [//] with -
   iexact H
@@ -540,28 +538,28 @@ theorem twp_polyCoeffx (x : T) (k : Nat) (p : Poly T) (Ψ : Val → IProp GF) :
     rw [PolyGcd.coeff_coeffx, SMS.sum] at hp
     exact hp
   rw [Poly.encode_eq (PolyGcd.coeffx x k p), hbind, Poly.encode_eq p]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyVpow lev hlev; twp_pures
-  twp_apply twp_smsBind _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyVpow lev hlev; wp_pures
+  wp_apply twp_smsBind _ _ (meqP eqv heqv) (mleP eqv lev heqv hlev)
     (fun m => if m.count x = k then Poly.toSMS (Poly.mono (m - Multiset.replicate k x)) else 0)
     _ _ _ (fun m Φ => by
       by_cases h : m.count x = k
       · simp only [h, ite_true]
-        iintro HΦ; twp_pures
-        twp_apply twp_msetCount eqv heqv; twp_pures
+        iintro HΦ; wp_pures
+        wp_apply twp_msetCount eqv heqv; wp_pures
         have heq : (Val.lit (.int (m.count x : Int)) == Val.lit (.int (k : Int))) = true := by
           simp [h]
-        simp only [heq]; twp_pures
-        twp_apply twp_msetDifference eqv heqv
-        twp_apply twp_polyMono
+        simp only [heq]; wp_pures
+        wp_apply twp_msetDifference eqv heqv
+        wp_apply twp_polyMono
         rw [Poly.encode_eq]
         iexact HΦ
       · simp only [h, ite_false]
-        iintro HΦ; twp_pures
-        twp_apply twp_msetCount eqv heqv; twp_pures
+        iintro HΦ; wp_pures
+        wp_apply twp_msetCount eqv heqv; wp_pures
         have hne : (Val.lit (.int (m.count x : Int)) == Val.lit (.int (k : Int))) = false := by
           simp; omega
-        simp only [hne]; twp_pures
+        simp only [hne]; wp_pures
         rw [← encode_poly_zero (T := T), Poly.encode_eq, Poly.toSMS_zero]
         iexact HΦ)
   iexact H
@@ -572,9 +570,9 @@ theorem twp_polyLcx (x : T) (p : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (PolyGcd.lcx x p)) ⊢
       WP hl(&polyLcx &eqv &lev &(encode x) &(encode p)) @ s; E [{ Ψ }] := by
   unfold PolyGcd.lcx
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyDeg eqv heqv
-  twp_apply twp_polyCoeffx eqv lev heqv hlev
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyDeg eqv heqv
+  wp_apply twp_polyCoeffx eqv lev heqv hlev
   iexact H
 
 include heqv in
@@ -591,10 +589,10 @@ theorem twp_polyVars (p : Poly T) (Ψ : Val → IProp GF) :
   have hf (l₁ l₂ : List T) :
       [{ True }] hl(&appendLists &(encode l₁) &(encode l₂)) @ s; E
         [{ RET encode (l₁ ++ l₂); True }] := by
-    iintro %Φ - HΦ; twp_apply twp_appendLists; iapply HΦ $$ [//]
+    iintro %Φ - HΦ; wp_apply twp_appendLists; iapply HΦ $$ [//]
   rw [Poly.encode_eq p, Poly.encode_sms_eq, encode_pair, MSet.encode_eq, MSet.encode_eq]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_appendLists
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_appendLists
   rw [show hl_val([]) = encode ([] : List T) from rfl]
   have hms_enc : ∀ (ms : List (Multiset T)),
       encode ms = encode (ms.map MSet.toSortedList) := by
@@ -603,8 +601,8 @@ theorem twp_polyVars (p : Poly T) (Ψ : Val → IProp GF) :
     | nil => rfl
     | cons m ms ih => simp [encode_cons, MSet.encode_eq, ih]
   rw [hms_enc]
-  twp_apply twp_foldrList (· ++ ·) _ _ ([] : List T) hf $$ [//] with -
-  twp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+  wp_apply twp_foldrList (· ++ ·) _ _ ([] : List T) hf $$ [//] with -
+  wp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
   iapply H $$ %((MSet.toSortedList (Poly.toSMS p).posPart ++
     MSet.toSortedList (Poly.toSMS p).negPart).map MSet.toSortedList |>.foldr (· ++ ·) [] |>.dedup)
   refine BI.pure_intro fun y hy => ?_
@@ -623,52 +621,52 @@ private theorem twp_polyPremLoop (x : T) (b : Poly T) (d : Nat) (l : Poly T) (fu
   induction fuel generalizing r Ψ with
   | zero =>
     simp only [PolyGcd.premLoop, Nat.cast_zero]
-    iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures; iexact H
   | succ fuel ih =>
     simp only [PolyGcd.premLoop]
     have hne0 : (Val.lit (.int ((fuel + 1 : Nat) : Int)) == Val.lit (.int 0)) = false := by
       simp; omega
     by_cases hr0 : r = 0
     · simp only [hr0, _root_.true_or, ite_true]
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [_root_.decide_true]; twp_pures; iexact H
+      wp_apply twp_polyEq eqv heqv
+      simp only [_root_.decide_true]; wp_pures; iexact H
     · by_cases hlt : PolyGcd.deg x r < d
       · simp only [hr0, hlt, _root_.or_true, ite_true]
-        iintro H; twp_rec; twp_pures
-        simp only [hne0]; twp_pures
+        iintro H; wp_rec; wp_pures
+        simp only [hne0]; wp_pures
         rw [← encode_poly_zero (T := T)]
-        twp_apply twp_polyEq eqv heqv
-        simp only [hr0, _root_.decide_false]; twp_pures
-        twp_apply twp_polyDeg eqv heqv; twp_pures
+        wp_apply twp_polyEq eqv heqv
+        simp only [hr0, _root_.decide_false]; wp_pures
+        wp_apply twp_polyDeg eqv heqv; wp_pures
         have hltZ : ((PolyGcd.deg x r : Int) < (d : Int)) := Int.ofNat_lt.mpr hlt
-        simp only [hltZ, _root_.decide_true]; twp_pures; iexact H
+        simp only [hltZ, _root_.decide_true]; wp_pures; iexact H
       · simp only [hr0, hlt, _root_.or_self, ite_false]
-        iintro H; twp_rec; twp_pures
-        simp only [hne0]; twp_pures
+        iintro H; wp_rec; wp_pures
+        simp only [hne0]; wp_pures
         rw [← encode_poly_zero (T := T)]
-        twp_apply twp_polyEq eqv heqv
-        simp only [hr0, _root_.decide_false]; twp_pures
-        twp_apply twp_polyDeg eqv heqv; twp_pures
+        wp_apply twp_polyEq eqv heqv
+        simp only [hr0, _root_.decide_false]; wp_pures
+        wp_apply twp_polyDeg eqv heqv; wp_pures
         have hltZ : ¬ ((PolyGcd.deg x r : Int) < (d : Int)) := fun h => hlt (Int.ofNat_lt.mp h)
-        simp only [hltZ, _root_.decide_false]; twp_pures
-        twp_apply twp_polyDeg eqv heqv; twp_pures
+        simp only [hltZ, _root_.decide_false]; wp_pures
+        wp_apply twp_polyDeg eqv heqv; wp_pures
         have hsub : ((PolyGcd.deg x r : Int) - (d : Int)) = ((PolyGcd.deg x r - d : Nat) : Int) := by
           omega
         rw [hsub]
-        twp_apply twp_polyVpow lev hlev
-        twp_apply twp_polyMono
+        wp_apply twp_polyVpow lev hlev
+        wp_apply twp_polyMono
         rw [mono_replicate]
-        twp_apply twp_polyLcx eqv lev heqv hlev
-        twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polySub eqv lev heqv hlev; twp_pures
+        wp_apply twp_polyLcx eqv lev heqv hlev
+        wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polySub eqv lev heqv hlev; wp_pures
         have hfuel : (((fuel + 1 : Nat) : Int) - 1) = (fuel : Int) := by omega
         rw [hfuel]
-        twp_apply ih
+        wp_apply ih
         iexact H
 
 include heqv hlev in
@@ -677,12 +675,12 @@ theorem twp_polyPrem (x : T) (a b : Poly T) (Ψ : Val → IProp GF) :
     Ψ (encode (PolyGcd.prem x a b)) ⊢
       WP hl(&polyPrem &eqv &lev &(encode x) &(encode a) &(encode b)) @ s; E [{ Ψ }] := by
   unfold PolyGcd.prem
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyDeg eqv heqv; twp_pures
-  twp_apply twp_polyLcx eqv lev heqv hlev
-  twp_apply twp_polyDeg eqv heqv
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyDeg eqv heqv; wp_pures
+  wp_apply twp_polyLcx eqv lev heqv hlev
+  wp_apply twp_polyDeg eqv heqv
   rw [show ((PolyGcd.deg x a : Int) + 1) = ((PolyGcd.deg x a + 1 : Nat) : Int) by omega]
-  twp_apply twp_polyPremLoop eqv lev heqv hlev
+  wp_apply twp_polyPremLoop eqv lev heqv hlev
   iexact H
 
 include heqv hlev in
@@ -697,60 +695,60 @@ private theorem twp_polyDivLoop (dv : Poly T → Poly T → Poly T) (dvv : Val)
   induction fuel generalizing r q Ψ with
   | zero =>
     simp only [PolyGcd.divLoop, Nat.cast_zero]
-    iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures; iexact H
   | succ fuel ih =>
     simp only [PolyGcd.divLoop]
     have hne0 : (Val.lit (.int ((fuel + 1 : Nat) : Int)) == Val.lit (.int 0)) = false := by
       simp; omega
     by_cases hr0 : r = 0
     · simp only [hr0, ite_true]
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [_root_.decide_true]; twp_pures; iexact H
+      wp_apply twp_polyEq eqv heqv
+      simp only [_root_.decide_true]; wp_pures; iexact H
     · simp only [hr0, ite_false]
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [hr0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyDeg eqv heqv; twp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hr0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyDeg eqv heqv; wp_pures
       by_cases hge : d ≤ PolyGcd.deg x r
       · have hsub : ((PolyGcd.deg x r : Int) - (d : Int)) = ((PolyGcd.deg x r - d : Nat) : Int) := by
           omega
         rw [hsub]
-        twp_apply twp_polyVpow lev hlev
-        twp_apply twp_polyMono
+        wp_apply twp_polyVpow lev hlev
+        wp_apply twp_polyMono
         rw [mono_replicate]
-        twp_apply twp_polyLcx eqv lev heqv hlev
-        twp_apply hdvv
-        twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-        twp_apply twp_polyAdd eqv lev heqv hlev
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polySub eqv lev heqv hlev; twp_pures
+        wp_apply twp_polyLcx eqv lev heqv hlev
+        wp_apply hdvv
+        wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+        wp_apply twp_polyAdd eqv lev heqv hlev
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polySub eqv lev heqv hlev; wp_pures
         have hfuel : (((fuel + 1 : Nat) : Int) - 1) = (fuel : Int) := by omega
         rw [hfuel]
-        twp_apply ih
+        wp_apply ih
         iexact H
       · have hneg : ((PolyGcd.deg x r : Int) - (d : Int)).toNat = PolyGcd.deg x r - d := by omega
-        twp_rec; twp_pures
-        twp_apply twp_replicateList ((PolyGcd.deg x r : Int) - (d : Int)) x
+        wp_rec; wp_pures
+        wp_apply twp_replicateList ((PolyGcd.deg x r : Int) - (d : Int)) x
         rw [hneg]
-        twp_apply twp_msetOfList lev hlev
+        wp_apply twp_msetOfList lev hlev
         rw [show ((List.replicate (PolyGcd.deg x r - d) x : List T) : Multiset T) =
             Multiset.replicate (PolyGcd.deg x r - d) x by simp [Multiset.coe_replicate]]
-        twp_apply twp_polyMono
+        wp_apply twp_polyMono
         rw [mono_replicate]
-        twp_apply twp_polyLcx eqv lev heqv hlev
-        twp_apply hdvv
-        twp_apply twp_polyMul eqv lev heqv hlev; twp_pures
-        twp_apply twp_polyAdd eqv lev heqv hlev
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polySub eqv lev heqv hlev; twp_pures
+        wp_apply twp_polyLcx eqv lev heqv hlev
+        wp_apply hdvv
+        wp_apply twp_polyMul eqv lev heqv hlev; wp_pures
+        wp_apply twp_polyAdd eqv lev heqv hlev
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polySub eqv lev heqv hlev; wp_pures
         have hfuel : (((fuel + 1 : Nat) : Int) - 1) = (fuel : Int) := by omega
         rw [hfuel]
-        twp_apply ih
+        wp_apply ih
         iexact H
 
 include heqv hlev in
@@ -762,13 +760,13 @@ theorem twp_polyDivLvl (dv : Poly T → Poly T → Poly T) (dvv : Val)
     Ψ (encode (PolyGcd.divLvl dv x p g)) ⊢
       WP hl(&polyDivLvl &eqv &lev &dvv &(encode x) &(encode p) &(encode g)) @ s; E [{ Ψ }] := by
   unfold PolyGcd.divLvl
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyDeg eqv heqv; twp_pures
-  twp_apply twp_polyLcx eqv lev heqv hlev
-  twp_apply twp_polyDeg eqv heqv
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyDeg eqv heqv; wp_pures
+  wp_apply twp_polyLcx eqv lev heqv hlev
+  wp_apply twp_polyDeg eqv heqv
   rw [show ((PolyGcd.deg x p : Int) + 1) = ((PolyGcd.deg x p + 1 : Nat) : Int) by omega,
       ← encode_poly_zero (T := T)]
-  twp_apply twp_polyDivLoop eqv lev heqv hlev dv dvv hdvv
+  wp_apply twp_polyDivLoop eqv lev heqv hlev dv dvv hdvv
   iexact H
 
 include heqv hlev in
@@ -781,18 +779,18 @@ private theorem twp_polyContLoop (gc : Poly T → Poly T → Poly T) (gcv : Val)
   induction n generalizing i Ψ with
   | zero =>
     simp only [PolyGcd.contLoop, encode_poly_zero (T := T), Nat.cast_zero]
-    iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures; iexact H
   | succ n ih =>
     simp only [PolyGcd.contLoop]
     have hne0 : (Val.lit (.int ((n + 1 : Nat) : Int)) == Val.lit (.int 0)) = false := by
       simp; omega
-    iintro H; twp_rec; twp_pures
-    simp only [hne0]; twp_pures
+    iintro H; wp_rec; wp_pures
+    simp only [hne0]; wp_pures
     rw [show (((n + 1 : Nat) : Int) - 1) = (n : Int) by omega,
         show ((i : Int) + 1) = ((i + 1 : Nat) : Int) by omega]
-    twp_apply ih
-    twp_apply twp_polyCoeffx eqv lev heqv hlev
-    twp_apply hgcv
+    wp_apply ih
+    wp_apply twp_polyCoeffx eqv lev heqv hlev
+    wp_apply hgcv
     iexact H
 
 include heqv hlev in
@@ -804,11 +802,11 @@ theorem twp_polyCont (gc : Poly T → Poly T → Poly T) (gcv : Val)
     Ψ (encode (PolyGcd.cont gc x p)) ⊢
       WP hl(&polyCont &eqv &lev &gcv &(encode x) &(encode p)) @ s; E [{ Ψ }] := by
   unfold PolyGcd.cont
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_polyDeg eqv heqv; twp_pures
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_polyDeg eqv heqv; wp_pures
   rw [show ((PolyGcd.deg x p : Int) + 1) = ((PolyGcd.deg x p + 1 : Nat) : Int) by omega,
       show (0 : Int) = ((0 : Nat) : Int) from rfl]
-  twp_apply twp_polyContLoop eqv lev heqv hlev gc gcv hgcv
+  wp_apply twp_polyContLoop eqv lev heqv hlev gc gcv hgcv
   iexact H
 
 include heqv hlev in
@@ -824,29 +822,29 @@ private theorem twp_polyPrs (gc dv : Poly T → Poly T → Poly T) (gcv dvv : Va
   induction fuel generalizing a b Ψ with
   | zero =>
     simp only [PolyGcd.prs, Nat.cast_zero]
-    iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures; iexact H
   | succ fuel ih =>
     simp only [PolyGcd.prs]
     have hne0 : (Val.lit (.int ((fuel + 1 : Nat) : Int)) == Val.lit (.int 0)) = false := by
       simp; omega
     by_cases hb0 : b = 0
     · simp only [hb0, ite_true]
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [_root_.decide_true]; twp_pures; iexact H
+      wp_apply twp_polyEq eqv heqv
+      simp only [_root_.decide_true]; wp_pures; iexact H
     · simp only [hb0, ite_false]
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [hb0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyPrem eqv lev heqv hlev; twp_pures
-      twp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv
-      twp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; twp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hb0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyPrem eqv lev heqv hlev; wp_pures
+      wp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv
+      wp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; wp_pures
       rw [show (((fuel + 1 : Nat) : Int) - 1) = (fuel : Int) by omega]
-      twp_apply ih
+      wp_apply ih
       iexact H
 
 include heqv hlev in
@@ -861,66 +859,66 @@ theorem twp_polyGcdLvl (gc dv : Poly T → Poly T → Poly T) (gcv dvv : Val)
       WP hl(&polyGcdLvl &eqv &lev &gcv &dvv &(encode x) &(encode p) &(encode q)) @ s; E [{ Ψ }] := by
   by_cases hp0 : p = 0
   · simp only [PolyGcd.gcdLvl, hp0, ite_true]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_zero (T := T)]
-    twp_apply twp_polyEq eqv heqv
-    simp only [_root_.decide_true]; twp_pures; iexact H
+    wp_apply twp_polyEq eqv heqv
+    simp only [_root_.decide_true]; wp_pures; iexact H
   by_cases hq0 : q = 0
   · simp only [PolyGcd.gcdLvl, hp0, hq0, ite_false, ite_true]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_zero (T := T)]
-    twp_apply twp_polyEq eqv heqv
-    simp only [hp0, _root_.decide_false]; twp_pures
-    twp_apply twp_polyEq eqv heqv
-    simp only [_root_.decide_true]; twp_pures; iexact H
+    wp_apply twp_polyEq eqv heqv
+    simp only [hp0, _root_.decide_false]; wp_pures
+    wp_apply twp_polyEq eqv heqv
+    simp only [_root_.decide_true]; wp_pures; iexact H
   · simp only [PolyGcd.gcdLvl, hp0, hq0, ite_false]
     by_cases hlt : PolyGcd.deg x (PolyGcd.divLvl dv x p (PolyGcd.cont gc x p)) <
                    PolyGcd.deg x (PolyGcd.divLvl dv x q (PolyGcd.cont gc x q))
     · simp only [hlt, ite_true]
-      iintro H; twp_rec; twp_pures
+      iintro H; wp_rec; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [hp0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyEq eqv heqv
-      simp only [hq0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; twp_pures
-      twp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; twp_pures
-      twp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; twp_pures
-      twp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; twp_pures
-      twp_apply twp_polyDeg eqv heqv; twp_pures
-      twp_apply twp_polyDeg eqv heqv; twp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hp0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hq0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; wp_pures
+      wp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; wp_pures
+      wp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; wp_pures
+      wp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; wp_pures
+      wp_apply twp_polyDeg eqv heqv; wp_pures
+      wp_apply twp_polyDeg eqv heqv; wp_pures
       have hltZ : ((PolyGcd.deg x (PolyGcd.divLvl dv x p (PolyGcd.cont gc x p)) : Int) <
                    (PolyGcd.deg x (PolyGcd.divLvl dv x q (PolyGcd.cont gc x q)) : Int)) :=
         Int.ofNat_lt.mpr hlt
-      simp only [decide_eq_true hltZ]; twp_pures
+      simp only [decide_eq_true hltZ]; wp_pures
       rw [show ((PolyGcd.deg x (PolyGcd.divLvl dv x p (PolyGcd.cont gc x p)) : Int) + 2) =
           ((PolyGcd.deg x (PolyGcd.divLvl dv x p (PolyGcd.cont gc x p)) + 2 : Nat) : Int) by omega]
-      twp_apply twp_polyPrs eqv lev heqv hlev gc dv gcv dvv hgcv hdvv; twp_pures
-      twp_apply hgcv
-      twp_apply twp_polyMul eqv lev heqv hlev
+      wp_apply twp_polyPrs eqv lev heqv hlev gc dv gcv dvv hgcv hdvv; wp_pures
+      wp_apply hgcv
+      wp_apply twp_polyMul eqv lev heqv hlev
       iexact H
     · simp only [hlt, ite_false]
-      iintro H; twp_rec; twp_pures
+      iintro H; wp_rec; wp_pures
       rw [← encode_poly_zero (T := T)]
-      twp_apply twp_polyEq eqv heqv
-      simp only [hp0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyEq eqv heqv
-      simp only [hq0, _root_.decide_false]; twp_pures
-      twp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; twp_pures
-      twp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; twp_pures
-      twp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; twp_pures
-      twp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; twp_pures
-      twp_apply twp_polyDeg eqv heqv; twp_pures
-      twp_apply twp_polyDeg eqv heqv; twp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hp0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyEq eqv heqv
+      simp only [hq0, _root_.decide_false]; wp_pures
+      wp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; wp_pures
+      wp_apply twp_polyCont eqv lev heqv hlev gc gcv hgcv; wp_pures
+      wp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; wp_pures
+      wp_apply twp_polyDivLvl eqv lev heqv hlev dv dvv hdvv; wp_pures
+      wp_apply twp_polyDeg eqv heqv; wp_pures
+      wp_apply twp_polyDeg eqv heqv; wp_pures
       have hltZ : ¬ ((PolyGcd.deg x (PolyGcd.divLvl dv x p (PolyGcd.cont gc x p)) : Int) <
                      (PolyGcd.deg x (PolyGcd.divLvl dv x q (PolyGcd.cont gc x q)) : Int)) :=
         fun h => hlt (Int.ofNat_lt.mp h)
-      simp only [decide_eq_false hltZ]; twp_pures
+      simp only [decide_eq_false hltZ]; wp_pures
       rw [show ((PolyGcd.deg x (PolyGcd.divLvl dv x q (PolyGcd.cont gc x q)) : Int) + 2) =
           ((PolyGcd.deg x (PolyGcd.divLvl dv x q (PolyGcd.cont gc x q)) + 2 : Nat) : Int) by omega]
-      twp_apply twp_polyPrs eqv lev heqv hlev gc dv gcv dvv hgcv hdvv; twp_pures
-      twp_apply hgcv
-      twp_apply twp_polyMul eqv lev heqv hlev
+      wp_apply twp_polyPrs eqv lev heqv hlev gc dv gcv dvv hgcv hdvv; wp_pures
+      wp_apply hgcv
+      wp_apply twp_polyMul eqv lev heqv hlev
       iexact H
 
 omit [Encode T] [LinearOrder T] in
@@ -935,18 +933,18 @@ theorem twp_intGcd (a b : Int) (Ψ : Val → IProp GF) :
       simp only [ite_true]
       by_cases ha : a < 0
       · simp only [ha, ite_true]
-        iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures
-        rw [decide_eq_true ha]; twp_pures; iexact H
+        iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures
+        rw [decide_eq_true ha]; wp_pures; iexact H
       · simp only [ha, ite_false]
-        iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures
-        rw [decide_eq_false ha]; twp_pures; iexact H
+        iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures
+        rw [decide_eq_false ha]; wp_pures; iexact H
     · simp only [hb, ite_false]
       have hne0 : (Val.lit (.int b) == Val.lit (.int 0)) = false := by simp [hb]
       have hlt : (a.tmod b).natAbs < n := by
         rw [← hn, Int.natAbs_tmod]; exact Nat.mod_lt _ (Int.natAbs_pos.mpr hb)
-      iintro H; twp_rec; twp_pures
-      simp only [hne0]; twp_pures
-      twp_apply ih _ hlt b (a.tmod b) Ψ rfl
+      iintro H; wp_rec; wp_pures
+      simp only [hne0]; wp_pures
+      wp_apply ih _ hlt b (a.tmod b) Ψ rfl
       iexact H
 
 include heqv hlev in
@@ -957,19 +955,19 @@ theorem twp_polyDivVs (vs : List T) (p q : Poly T) (Ψ : Val → IProp GF) :
   induction vs generalizing p q Ψ with
   | nil =>
     simp only [PolyGcd.divVs, encode_nil]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [show hl_val([]) = encode (0 : Multiset T) from encode_mset_zero.symm]
-    twp_apply twp_polyCoeff eqv heqv
-    twp_apply twp_polyCoeff eqv heqv
-    twp_pures
-    twp_apply twp_polyConst eqv lev heqv hlev
+    wp_apply twp_polyCoeff eqv heqv
+    wp_apply twp_polyCoeff eqv heqv
+    wp_pures
+    wp_apply twp_polyConst eqv lev heqv hlev
     simp only [Multiset.toFinsupp_zero]
     iexact H
   | cons x vs ih =>
     simp only [PolyGcd.divVs, encode_cons]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_polyDivLvl eqv lev heqv hlev (PolyGcd.divVs vs) _ (fun a b Φ => by
-      iintro HΦ; twp_pures; twp_apply ih; iexact HΦ)
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_polyDivLvl eqv lev heqv hlev (PolyGcd.divVs vs) _ (fun a b Φ => by
+      iintro HΦ; wp_pures; wp_apply ih; iexact HΦ)
     iexact H
 
 include heqv hlev in
@@ -980,20 +978,20 @@ theorem twp_polyGcdVs (vs : List T) (p q : Poly T) (Ψ : Val → IProp GF) :
   induction vs generalizing p q Ψ with
   | nil =>
     simp only [PolyGcd.gcdVs, encode_nil]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [show hl_val([]) = encode (0 : Multiset T) from encode_mset_zero.symm]
-    twp_apply twp_polyCoeff eqv heqv
-    twp_apply twp_polyCoeff eqv heqv
-    twp_apply twp_intGcd
-    twp_apply twp_polyConst eqv lev heqv hlev
+    wp_apply twp_polyCoeff eqv heqv
+    wp_apply twp_polyCoeff eqv heqv
+    wp_apply twp_intGcd
+    wp_apply twp_polyConst eqv lev heqv hlev
     simp only [Multiset.toFinsupp_zero]
     iexact H
   | cons x vs ih =>
     simp only [PolyGcd.gcdVs, encode_cons]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_polyGcdLvl eqv lev heqv hlev (PolyGcd.gcdVs vs) (PolyGcd.divVs vs) _ _
-      (fun a b Φ => by iintro HΦ; twp_pures; twp_apply ih; iexact HΦ)
-      (fun a b Φ => by iintro HΦ; twp_pures; twp_apply twp_polyDivVs eqv lev heqv hlev; iexact HΦ)
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_polyGcdLvl eqv lev heqv hlev (PolyGcd.gcdVs vs) (PolyGcd.divVs vs) _ _
+      (fun a b Φ => by iintro HΦ; wp_pures; wp_apply ih; iexact HΦ)
+      (fun a b Φ => by iintro HΦ; wp_pures; wp_apply twp_polyDivVs eqv lev heqv hlev; iexact HΦ)
     iexact H
 
 include heqv hlev in
@@ -1001,20 +999,20 @@ include heqv hlev in
 theorem twp_polyFirstNeg (p : Poly T) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(Poly.firstNeg p)) ⊢ WP hl(&polyFirstNeg &eqv &lev &(encode p)) @ s; E [{ Ψ }] := by
   rw [Poly.firstNeg, Poly.minMono, Poly.encode_eq p, Poly.encode_sms_eq, encode_pair]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_msetDisjUnion _ (mleP eqv lev heqv hlev)
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_msetDisjUnion _ (mleP eqv lev heqv hlev)
   rw [← SMS.elements, MSet.encode_eq]
-  twp_apply twp_msetGrlexMin eqv lev heqv hlev
+  wp_apply twp_msetGrlexMin eqv lev heqv hlev
   cases hm : MSet.grlexMin (MSet.toSortedList (Poly.toSMS p).elements) with
   | none =>
     simp only [encode_none]
-    twp_pures; iexact H
+    wp_pures; iexact H
   | some m =>
     simp only [encode_some]
-    twp_pures
+    wp_pures
     rw [← encode_pair, ← Poly.encode_sms_eq, ← Poly.encode_eq]
-    twp_apply twp_polyCoeff eqv heqv
-    twp_pures; iexact H
+    wp_apply twp_polyCoeff eqv heqv
+    wp_pures; iexact H
 
 include heqv hlev in
 @[rocq_alias cryptis.twp_poly_cancel_with]
@@ -1028,40 +1026,40 @@ theorem twp_polyCancelWith (g p q p' q' : Poly T) (Ψ : Val → IProp GF) :
     · simp only [hgp, hgq, and_self, ite_true]
       by_cases hfn : Poly.firstNeg q' = true
       · simp only [hfn, ite_true, encode_pair]
-        iintro H; twp_rec; twp_pures
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polyEq eqv heqv
-        simp only [hgp, decide_true]; twp_pures
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polyEq eqv heqv
-        simp only [hgq, decide_true]; twp_pures
-        twp_apply twp_polyFirstNeg eqv lev heqv hlev
-        simp only [hfn]; twp_pures
-        twp_apply twp_polyOpp; twp_apply twp_polyOpp; twp_pures; iexact H
+        iintro H; wp_rec; wp_pures
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polyEq eqv heqv
+        simp only [hgp, decide_true]; wp_pures
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polyEq eqv heqv
+        simp only [hgq, decide_true]; wp_pures
+        wp_apply twp_polyFirstNeg eqv lev heqv hlev
+        simp only [hfn]; wp_pures
+        wp_apply twp_polyOpp; wp_apply twp_polyOpp; wp_pures; iexact H
       · have hfn' : Poly.firstNeg q' = false := Bool.eq_false_iff.mpr hfn
         simp only [hfn', Bool.false_eq_true, ite_false, encode_pair]
-        iintro H; twp_rec; twp_pures
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polyEq eqv heqv
-        simp only [hgp, decide_true]; twp_pures
-        twp_apply twp_polyMul eqv lev heqv hlev
-        twp_apply twp_polyEq eqv heqv
-        simp only [hgq, decide_true]; twp_pures
-        twp_apply twp_polyFirstNeg eqv lev heqv hlev
-        simp only [hfn']; twp_pures; iexact H
+        iintro H; wp_rec; wp_pures
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polyEq eqv heqv
+        simp only [hgp, decide_true]; wp_pures
+        wp_apply twp_polyMul eqv lev heqv hlev
+        wp_apply twp_polyEq eqv heqv
+        simp only [hgq, decide_true]; wp_pures
+        wp_apply twp_polyFirstNeg eqv lev heqv hlev
+        simp only [hfn']; wp_pures; iexact H
     · simp only [hgp, hgq, and_false, ite_false, encode_pair]
-      iintro H; twp_rec; twp_pures
-      twp_apply twp_polyMul eqv lev heqv hlev
-      twp_apply twp_polyEq eqv heqv
-      simp only [hgp, decide_true]; twp_pures
-      twp_apply twp_polyMul eqv lev heqv hlev
-      twp_apply twp_polyEq eqv heqv
-      simp only [hgq, decide_false]; twp_pures; iexact H
+      iintro H; wp_rec; wp_pures
+      wp_apply twp_polyMul eqv lev heqv hlev
+      wp_apply twp_polyEq eqv heqv
+      simp only [hgp, decide_true]; wp_pures
+      wp_apply twp_polyMul eqv lev heqv hlev
+      wp_apply twp_polyEq eqv heqv
+      simp only [hgq, decide_false]; wp_pures; iexact H
   · simp only [hgp, false_and, ite_false, encode_pair]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_polyMul eqv lev heqv hlev
-    twp_apply twp_polyEq eqv heqv
-    simp only [hgp, decide_false]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_polyMul eqv lev heqv hlev
+    wp_apply twp_polyEq eqv heqv
+    simp only [hgp, decide_false]; wp_pures; iexact H
 
 include heqv hlev in
 @[rocq_alias cryptis.twp_poly_cancel]
@@ -1069,47 +1067,47 @@ theorem twp_polyCancel (p q : Poly T) (hq : q ≠ 0) (Ψ : Val → IProp GF) :
     Ψ (encode (Frac.num (Frac.ofPoly p / Frac.ofPoly q),
                Frac.den (Frac.ofPoly p / Frac.ofPoly q))) ⊢
       WP hl(&polyCancel &eqv &lev &(encode p) &(encode q)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   -- Evaluate `polyGcd eq le p q`
-  twp_rec; twp_pures
-  twp_apply twp_polyVars eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_polyVars eqv heqv
   iintro %vsq %hvsq
-  twp_apply twp_polyVars eqv heqv
+  wp_apply twp_polyVars eqv heqv
   iintro %vsp %hvsp
-  twp_apply twp_appendLists
-  twp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
-  twp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+  wp_pures
   let vs := (vsp ++ vsq).dedup
   have hp_ov : PolyGcd.Over vs p :=
     PolyGcd.over_of_vars fun y hy => List.mem_dedup.mpr (List.mem_append_left _ (hvsp y hy))
   have hq_ov : PolyGcd.Over vs q :=
     PolyGcd.over_of_vars fun y hy => List.mem_dedup.mpr (List.mem_append_right _ (hvsq y hy))
-  twp_apply twp_polyGcdVs eqv lev heqv hlev; twp_pures
+  wp_apply twp_polyGcdVs eqv lev heqv hlev; wp_pures
   -- Evaluate `polyDiv eq le q g`
   let g := PolyGcd.gcdVs vs p q
   have hg_spec := (PolyGcd.gcdSpec_vs vs).1 p q hp_ov hq_ov
   have hg0 : g ≠ 0 := fun h => hq (zero_dvd_iff.mp (h ▸ hg_spec.2.2.1))
-  twp_rec; twp_pures
-  twp_apply twp_polyVars eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_polyVars eqv heqv
   iintro %vsg1 %hvsg1
-  twp_apply twp_polyVars eqv heqv
+  wp_apply twp_polyVars eqv heqv
   iintro %vsq1 %hvsq1
-  twp_apply twp_appendLists
-  twp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
-  twp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+  wp_pures
   let vs1 := (vsq1 ++ vsg1).dedup
-  twp_apply twp_polyDivVs eqv lev heqv hlev
+  wp_apply twp_polyDivVs eqv lev heqv hlev
   -- Evaluate `polyDiv eq le p g`
-  twp_rec; twp_pures
-  twp_apply twp_polyVars eqv heqv
+  wp_rec; wp_pures
+  wp_apply twp_polyVars eqv heqv
   iintro %vsg2 %hvsg2
-  twp_apply twp_polyVars eqv heqv
+  wp_apply twp_polyVars eqv heqv
   iintro %vsp2 %hvsp2
-  twp_apply twp_appendLists
-  twp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
-  twp_pures
+  wp_apply twp_appendLists
+  wp_apply twp_removeDupsList eqv _ (fun a b => triple_of_twp (heqv a b)) $$ [//] with -
+  wp_pures
   let vs2 := (vsp2 ++ vsg2).dedup
-  twp_apply twp_polyDivVs eqv lev heqv hlev
+  wp_apply twp_polyDivVs eqv lev heqv hlev
   -- Now both quotients equal `divVs vs` because `g * q' = q` and `g * p' = p` and `Poly T` is a domain!
   have hq1_ov : PolyGcd.Over vs1 q :=
     PolyGcd.over_of_vars fun y hy => List.mem_dedup.mpr (List.mem_append_left _ (hvsq1 y hy))
@@ -1128,7 +1126,7 @@ theorem twp_polyCancel (p q : Poly T) (hq : q ≠ 0) (Ψ : Val → IProp GF) :
       ((PolyGcd.gcdSpec_vs vs2).2 p g hp2_ov hg2_ov hg0 hg_spec.2.1).trans
         ((PolyGcd.gcdSpec_vs vs).2 p g hp_ov hg_spec.1 hg0 hg_spec.2.1).symm
   rw [hq'_eq, hp'_eq]
-  twp_apply twp_polyCancelWith eqv lev heqv hlev
+  wp_apply twp_polyCancelWith eqv lev heqv hlev
   have hcan := PolyGcd.cancelVs_eq hp_ov hq_ov hq
   dsimp only [PolyGcd.cancelVs] at hcan
   rw [hcan]

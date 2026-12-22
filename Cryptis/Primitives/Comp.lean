@@ -77,10 +77,10 @@ theorem twp_texp (a : Term.E) (g : Term.G) (Ψ : Val → IProp GF) :
     Ψ (encode (↑(a • g) : Term)) ⊢
       WP hl(&texp &(encode (g : Term)) &(encode (a : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
+  wp_rec
+  wp_pures
   rw [← Term.encode_unfold ↑g, ← Term.encode_unfold ↑a]
-  twp_apply twp_hlExp
+  wp_apply twp_hlExp
   rw [← PreTerm.exp, ← Term.unfold_exp, Term.encode_unfold, ← G.coe_smul]
   iexact H
 
@@ -100,10 +100,10 @@ theorem twp_tmul (a b : Term.E) (Ψ : Val → IProp GF) :
     Ψ (encode (↑(a * b) : Term)) ⊢
       WP hl(&tmul &(encode (a : Term)) &(encode (b : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
+  wp_rec
+  wp_pures
   rw [← Term.encode_unfold ↑a, ← Term.encode_unfold ↑b]
-  twp_apply twp_hlMul
+  wp_apply twp_hlMul
   rw [← PreTerm.mul, ← Term.unfold_mul, Term.encode_unfold, ← Term.E.coe_mul]
   iexact H
 
@@ -117,9 +117,9 @@ theorem wp_tmul (a b : Term.E) (Ψ : Val → IProp GF) :
 theorem twp_tinv (a : Term.E) (Ψ : Val → IProp GF) :
     Ψ (encode (↑a⁻¹ : Term)) ⊢ WP hl(&tinv &(encode (a : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
+  wp_rec
   rw [← Term.encode_unfold ↑a]
-  twp_apply twp_hlInv
+  wp_apply twp_hlInv
   rw [← PreTerm.inv, ← Term.unfold_inv, Term.encode_unfold, ← Term.E.coe_inv]
   iexact H
 
@@ -133,7 +133,7 @@ theorem twp_tone (Ψ : Val → IProp GF) :
     Ψ (encode (↑(1 : Term.E) : Term)) ⊢ WP hl(&tone #()) @ s; E [{ Ψ }] := by
   have he : hlOne = encode (↑(1 : Term.E) : Term) := by
     rw [← Term.encode_unfold, Term.E.coe_one, Term.unfold_one, PreTerm.ofFrac_one, hlOne_eq]
-  iintro H; twp_rec; rw [he]; iexact H
+  iintro H; wp_rec; rw [he]; iexact H
 
 @[rocq_alias cryptis.wp_tone]
 theorem wp_tone (Ψ : Val → IProp GF) :
@@ -145,10 +145,10 @@ theorem twp_tadd (a b : Term.E) (Ψ : Val → IProp GF) :
     Ψ (encode (↑(a + b) : Term)) ⊢
       WP hl(&tadd &(encode (a : Term)) &(encode (b : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
+  wp_rec
+  wp_pures
   rw [← Term.encode_unfold ↑a, ← Term.encode_unfold ↑b]
-  twp_apply twp_hlSum
+  wp_apply twp_hlSum
   rw [← PreTerm.add, ← Term.unfold_add, Term.encode_unfold, ← Term.E.coe_add]
   iexact H
 
@@ -162,9 +162,9 @@ theorem wp_tadd (a b : Term.E) (Ψ : Val → IProp GF) :
 theorem twp_topp (a : Term.E) (Ψ : Val → IProp GF) :
     Ψ (encode (↑(-a) : Term)) ⊢ WP hl(&topp &(encode (a : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
+  wp_rec
   rw [← Term.encode_unfold ↑a]
-  twp_apply twp_hlOpp
+  wp_apply twp_hlOpp
   rw [← PreTerm.opp, ← Term.unfold_opp, Term.encode_unfold, ← Term.E.coe_neg]
   iexact H
 
@@ -178,7 +178,7 @@ theorem twp_tzero (Ψ : Val → IProp GF) :
     Ψ (encode (↑(0 : Term.E) : Term)) ⊢ WP hl(&tzero #()) @ s; E [{ Ψ }] := by
   have he : hlZero = encode (↑(0 : Term.E) : Term) := by
     rw [← Term.encode_unfold, Term.E.coe_zero, Term.unfold_zero, PreTerm.ofFrac_zero, hlZero_eq]
-  iintro H; twp_rec; rw [he]; iexact H
+  iintro H; wp_rec; rw [he]; iexact H
 
 @[rocq_alias cryptis.wp_tzero]
 theorem wp_tzero (Ψ : Val → IProp GF) :
@@ -190,10 +190,10 @@ theorem twp_tgmul (x y : Term.G) (Ψ : Val → IProp GF) :
     Ψ (encode (↑(x * y) : Term)) ⊢
       WP hl(&tgmul &(encode (x : Term)) &(encode (y : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
-  twp_pures
+  wp_rec
+  wp_pures
   rw [← Term.encode_unfold ↑x, ← Term.encode_unfold ↑y]
-  twp_apply twp_hlGmul
+  wp_apply twp_hlGmul
   rw [← PreTerm.gmul, ← Term.unfold_gmul, Term.encode_unfold, ← G.coe_mul]
   iexact H
 
@@ -207,9 +207,9 @@ theorem wp_tgmul (x y : Term.G) (Ψ : Val → IProp GF) :
 theorem twp_tginv (x : Term.G) (Ψ : Val → IProp GF) :
     Ψ (encode (↑x⁻¹ : Term)) ⊢ WP hl(&tginv &(encode (x : Term))) @ s; E [{ Ψ }] := by
   iintro H
-  twp_rec
+  wp_rec
   rw [← Term.encode_unfold ↑x]
-  twp_apply twp_hlGinv
+  wp_apply twp_hlGinv
   rw [← PreTerm.ginv, ← Term.unfold_ginv, Term.encode_unfold, ← G.coe_inv]
   iexact H
 
@@ -223,7 +223,7 @@ theorem twp_tgone (Ψ : Val → IProp GF) :
     Ψ (encode (↑(1 : Term.G) : Term)) ⊢ WP hl(&tgone #()) @ s; E [{ Ψ }] := by
   have he : hlGone = encode (↑(1 : Term.G) : Term) := by
     rw [← Term.encode_unfold, G.coe_one, Term.unfold_gone, PreTerm.ofVec_zero, hlGone_eq]
-  iintro H; twp_rec; rw [he]; iexact H
+  iintro H; wp_rec; rw [he]; iexact H
 
 @[rocq_alias cryptis.wp_tgone]
 theorem wp_tgone (Ψ : Val → IProp GF) :

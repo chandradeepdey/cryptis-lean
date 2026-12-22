@@ -203,7 +203,7 @@ noncomputable def logLinearMap (k : Term) : Additive G →ₗ[E] E where
   map_add' g₁ g₂ := E.toPreFrac_injective (by
     rw [E.toPreFrac_add]
     simp only [E.toPreFrac, E.val_ofTerm, toMul_add, G.coe_mul, preFrac_log, preVec_gmul,
-      Finsupp.add_apply])
+      add_apply])
   map_smul' a g := E.toPreFrac_injective (by
     simp only [RingHom.id_apply, smul_eq_mul]
     rw [E.toPreFrac_mul]
@@ -407,7 +407,7 @@ theorem toFrac_log_of_not_isDh {k t : Term} (hd : isDh t = false) :
   simp only [Vec.basis, Finsupp.single_apply]
   by_cases hkt : k = t
   · subst hkt; simp
-  · simp [hkt, unfold_inj, Ne.symm hkt]
+  · simp [hkt, unfold_inj]
 
 theorem ofFrac_toFrac (t : Term) : ofFrac t.toFrac = t := by
   apply unfold_injective

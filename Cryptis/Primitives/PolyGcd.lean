@@ -54,7 +54,7 @@ theorem coeff_coeffx (x : α) (k : ℕ) (m : α →₀ ℕ) (p : Poly α) :
           by_cases hy : y = x
           · subst hy; simp [hd, hm]
           · have := congrArg (fun f : α →₀ ℕ => f y) heq
-            simpa [Finsupp.erase_ne hy, Finsupp.single_eq_of_ne hy] using this
+            simpa [Finsupp.erase_ne hy, Finsupp.single_eq_of_ne hy] using this.symm
         · rfl
       · rfl
     · intro hnot
@@ -70,7 +70,7 @@ theorem coeff_coeffx (x : α) (k : ℕ) (m : α →₀ ℕ) (p : Poly α) :
       · exfalso
         have := congrArg (fun f : α →₀ ℕ => f x) heq
         simp at this
-        exact hm this.symm
+        exact hm this
       · rfl
     · rfl
 
@@ -121,15 +121,15 @@ theorem coeffx_mono (x : α) (k : ℕ) (m : Multiset α) :
       intro h
       have := congrArg (fun f : α →₀ ℕ => f x) h
       simp [Multiset.count_sub, hmx] at this
-      exact absurd this.symm hdx
+      exact absurd this hdx
   · simp only [hmx, ite_false]
     split_ifs with hdx
     · simp only [Poly.mono, MvPolynomial.coeff_monomial]
-      have hne : m.toFinsupp ≠ d + Finsupp.single x k := by
+      have hne : d + Finsupp.single x k ≠ m.toFinsupp := by
         intro h
         have := congrArg (fun f : α →₀ ℕ => f x) h
         simp [hdx] at this
-        exact hmx this
+        exact hmx this.symm
       simp [hne]
     · simp
 
@@ -522,7 +522,7 @@ theorem over_const (vs : List α) (c : ℤ) : Over vs (MvPolynomial.C c) := fun 
   rw [MvPolynomial.mem_support_iff, MvPolynomial.coeff_C] at hd
   by_cases h : d = 0
   · subst h; simp
-  · simp [Ne.symm h] at hd
+  · simp [h] at hd
 
 theorem over_add {vs : List α} {p q : Poly α} (hp : Over vs p) (hq : Over vs q) :
     Over vs (p + q) := fun y hy => by
@@ -591,7 +591,7 @@ theorem over_nil {p : Poly α} (hp : Over [] p) : p = MvPolynomial.C (p.coeff 0)
   ext m
   by_cases hm : m = 0
   · subst hm; rw [MvPolynomial.coeff_C, ite_eq_left rfl]
-  · rw [MvPolynomial.coeff_C, ite_eq_right (Ne.symm hm)]
+  · rw [MvPolynomial.coeff_C, ite_eq_right hm]
     by_contra hne
     obtain ⟨y, hy⟩ : ∃ y, m y ≠ 0 := by
       by_contra hall
@@ -828,12 +828,7 @@ private theorem intGcd_eq_natGcd (a b : ℤ) : intGcd a b = (Int.gcd a b : ℤ) 
     by_cases hb : b = 0
     · subst hb
       simp only [ite_true, Int.gcd_zero_right]
-      cases a with
-      | ofNat k => simp
-      | negSucc k =>
-        have hlt : Int.negSucc k < 0 := Int.negSucc_lt_zero k
-        simp only [hlt, ite_true]
-        omega
+      split <;> omega
     · simp only [hb, ite_false]
       have hlt : (a.tmod b).natAbs < n := by
         rw [← hn, Int.natAbs_tmod]; exact Nat.mod_lt _ (Int.natAbs_pos.mpr hb)
@@ -884,20 +879,8 @@ private theorem gcdSpec_nil : GcdSpec ([] : List α) (gcdVs []) (divVs []) := by
     · simp [h0.1, h0.2]
     · have hu_over : Over [] u := by
         by_cases hp0 : p.coeff 0 = 0
-        · have hq0 : (MvPolynomial.C (q.coeff 0) : Poly α) ≠ 0 := by
-            intro h
-            have := congrArg (fun r : Poly α => r.coeff 0) h
-            rw [coeff_zero_C] at this
-            simp only [AddMonoidAlgebra.coeff_zero] at this
-            exact h0 ⟨hp0, this⟩
-          exact over_dvd (over_const [] _) hq0 huq
-        · have hp0' : (MvPolynomial.C (p.coeff 0) : Poly α) ≠ 0 := by
-            intro h
-            have := congrArg (fun r : Poly α => r.coeff 0) h
-            rw [coeff_zero_C] at this
-            simp only [AddMonoidAlgebra.coeff_zero] at this
-            exact hp0 this
-          exact over_dvd (over_const [] _) hp0' hup
+        · exact over_dvd (over_const [] _) (MvPolynomial.C_eq_zero.not.mpr fun h => h0 ⟨hp0, h⟩) huq
+        · exact over_dvd (over_const [] _) (MvPolynomial.C_eq_zero.not.mpr hp0) hup
       rw [over_nil hu_over] at hup huq ⊢
       exact dvd_C_iff.mpr (Int.dvd_coe_gcd (dvd_C_iff.mp hup) (dvd_C_iff.mp huq))
   · intro p g hp hg hg0 hdvd
@@ -1194,30 +1177,20 @@ private theorem prs_spec :
       change r = 0 ∨ deg x r < deg x b at hr_lt
       change lcx x b ^ e * a = q * b + r at heq
       let r' := pp gc dv x r
+      have hpp0 : r = 0 → r' = 0 := fun hr0 => by
+        dsimp only [r', pp]; rw [hr0, divLvl]
+        cases deg x (0 : Poly α) + 1 <;> simp [divLoop]
       have hr'_ov : Over (x :: vs) r' := by
         by_cases hr0 : r = 0
-        · have hpp0 : r' = 0 := by
-            dsimp only [r', pp]; rw [hr0, divLvl]
-            have hloop : ∀ f q', divLoop dv x (cont gc x 0) (deg x (cont gc x 0)) (lcx x (cont gc x 0)) f 0 q' = q' := by
-              intro f; cases f <;> simp [divLoop]
-            exact hloop _ 0
-          rw [hpp0]; exact over_zero _
+        · rw [hpp0 hr0]; exact over_zero _
         · exact over_dvd hr_ov hr0 ⟨cont gc x r, by rw [mul_comm, ← pp_spec hspec hr_ov]⟩
       have hr'_h : r' ≠ 0 → Prim x r' ∧ deg x r' + 1 < fuel := by
         intro hr'0
-        have hr0 : r ≠ 0 := by
-          intro h0
-          apply hr'0
-          dsimp only [r', pp]; rw [h0, divLvl]
-          have hloop : ∀ f q', divLoop dv x (cont gc x 0) (deg x (cont gc x 0)) (lcx x (cont gc x 0)) f 0 q' = q' := by
-            intro f; cases f <;> simp [divLoop]
-          exact hloop _ 0
+        have hr0 : r ≠ 0 := fun h0 => hr'0 (hpp0 h0)
         refine ⟨pp_prim hspec hr_ov hr0, ?_⟩
         have hle : deg x r' ≤ deg x r :=
           deg_le_of_dvd hr0 ⟨cont gc x r, by rw [mul_comm, ← pp_spec hspec hr_ov]⟩
-        rcases hr_lt with h0 | hlt
-        · exact absurd h0 hr0
-        · omega
+        grind
       obtain ⟨hg_ov, hg_prim, hg_b, hg_r', hg_uni⟩ := ih b r' hb hr'_ov hpb hr'_h
       have hlc_pow_deg : deg x (lcx x b ^ e) = 0 := by
         clear heq
@@ -1240,22 +1213,10 @@ private theorem prs_spec :
         rw [this]
         exact dvd_sub (dvd_mul_of_dvd_right hua _) (dvd_mul_of_dvd_right hub _)
       by_cases hr0 : r = 0
-      · have hr'0 : r' = 0 := by
-          dsimp [r', pp]; rw [hr0, divLvl]
-          cases deg x (0 : Poly α) + 1 <;> simp [divLoop]
-        rw [hr'0]; exact dvd_zero u
+      · rw [hpp0 hr0]; exact dvd_zero u
       · have hua_ne : a ≠ 0 := hpa.1
-        have hu_ov : Over (x :: vs) u := over_dvd ha hua_ne hua
         have hu0 : u ≠ 0 := fun h => hua_ne (zero_dvd_iff.mp (h ▸ hua))
-        have hu_cont_unit : IsUnit (cont gc x u) := by
-          have hcu_dvd : cont gc x u ∣ a := dvd_trans (cont_spec hspec hu_ov).2.2.1 hua
-          have hcu_deg : deg x (cont gc x u) = 0 := by
-            have hlc : lcx x u ≠ 0 := lcx_ne_zero hu0
-            exact Nat.eq_zero_of_le_zero
-              ((deg_le_of_dvd hlc ((cont_spec hspec hu_ov).2.1 (deg x u))).trans_eq (deg_lcx x u))
-          exact hpa.2 _ hcu_deg hcu_dvd
-        have hu_prim : Prim x u := by
-          refine ⟨hu0, fun w hwx hwu => hpa.2 w hwx (dvd_trans hwu hua)⟩
+        have hu_prim : Prim x u := ⟨hu0, fun w hwx hwu => hpa.2 w hwx (dvd_trans hwu hua)⟩
         have hcr_deg : deg x (cont gc x r) = 0 := by
           have hlc : lcx x r ≠ 0 := lcx_ne_zero hr0
           exact Nat.eq_zero_of_le_zero

@@ -5,7 +5,7 @@ public import Cryptis.Lib.List
 public import Cryptis.Lib.ListMatch
 public import Cryptis.Lib.Misc
 public import Cryptis.Lib.BaseLogic
-public import Cryptis.Lib.TwpTactics
+public import Cryptis.Lib.WpLit
 public import Cryptis.Upstream
 
 /-! The basic utilities of Cryptis: encodings of Lean data as HeapLang values, HeapLang list

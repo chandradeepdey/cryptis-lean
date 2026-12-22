@@ -187,11 +187,11 @@ theorem tsize_public_dh (t k : Term) (hd : t.isDh = true) (nz : toFrac (log k t)
       | cons a s ih =>
         have hcons : (a ::ₘ s).toFinsupp = Finsupp.single a 1 + s.toFinsupp := by
           rw [← Multiset.singleton_add, Multiset.toFinsupp_add, Multiset.toFinsupp_singleton]
-        rw [hcons, Finsupp.mapDomain_add, Finsupp.mapDomain_single, Finsupp.add_apply,
+        rw [hcons, Finsupp.mapDomain_add, Finsupp.mapDomain_single, add_apply,
           Finsupp.single_apply, Multiset.map_cons, Multiset.count_cons, ih]
         by_cases hb : b = a.unfold
         · subst hb; simp; omega
-        · simp [hb, Ne.symm hb]
+        · simp [hb]
     rwa [hmap_toFinsupp m, MvPolynomial.coeff_rename_mapDomain unfold unfold_injective]
   have hml (ν : Multiset Term) (x : Term) (hx : x ∈ ν) :
       x.tsize ≤ PreTerm.monoSize (ν.map unfold) :=

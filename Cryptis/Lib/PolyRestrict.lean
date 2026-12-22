@@ -72,13 +72,13 @@ theorem coeff_restrict (pub : α → Bool) (σ : Multiset α) (d : α →₀ ℕ
   · rw [Finset.sum_eq_single d]
     · split_ifs <;> simp
     · intro e _ hne
-      split_ifs <;> simp [MvPolynomial.coeff_monomial, hne]
+      split_ifs <;> simp [MvPolynomial.coeff_monomial, Ne.symm hne]
     · intro h; exact absurd hd h
   · rw [Finset.sum_eq_zero]
     · rw [MvPolynomial.notMem_support_iff.mp hd]; split_ifs <;> rfl
     · intro e he
       have hne : e ≠ d := fun h => hd (h ▸ he)
-      split_ifs <;> simp [MvPolynomial.coeff_monomial, hne]
+      split_ifs <;> simp [MvPolynomial.coeff_monomial, Ne.symm hne]
 
 @[simp]
 theorem restrict_zero (pub : α → Bool) (σ : Multiset α) : restrict pub σ 0 = 0 := by
@@ -87,13 +87,13 @@ theorem restrict_zero (pub : α → Bool) (σ : Multiset α) : restrict pub σ 0
 @[simp]
 theorem restrict_add (pub : α → Bool) (σ : Multiset α) (p q : Poly α) :
     restrict pub σ (p + q) = restrict pub σ p + restrict pub σ q := by
-  ext d; simp only [coeff_restrict, AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
+  ext d; simp only [coeff_restrict, AddMonoidAlgebra.coeff_add, add_apply]
   split_ifs <;> simp
 
 @[simp]
 theorem restrict_neg (pub : α → Bool) (σ : Multiset α) (p : Poly α) :
     restrict pub σ (-p) = -restrict pub σ p := by
-  ext d; simp only [coeff_restrict, AddMonoidAlgebra.coeff_neg, Finsupp.neg_apply]
+  ext d; simp only [coeff_restrict, AddMonoidAlgebra.coeff_neg, neg_apply]
   split_ifs <;> simp
 
 @[rocq_alias cryptis.PolyRestrict.restrict_mul_pub]
@@ -146,7 +146,7 @@ theorem restrict_ne_zero_iff {pub : α → Bool} {σ : Multiset α} {p : Poly α
     apply hne
     ext d
     rw [coeff_restrict]
-    simp only [AddMonoidAlgebra.coeff_zero, Finsupp.zero_apply]
+    simp only [AddMonoidAlgebra.coeff_zero, zero_apply]
     split_ifs with hσ
     · by_contra hc
       exact h d.toMultiset (Poly.mem_monos.mpr (by simpa using hc)) hσ
@@ -154,7 +154,7 @@ theorem restrict_ne_zero_iff {pub : α → Bool} {σ : Multiset α} {p : Poly α
   · rintro ⟨ν, hν, hσ⟩ h0
     have hc := congrArg (fun q : Poly α => q.coeff ν.toFinsupp) h0
     rw [coeff_restrict, Multiset.toFinsupp_toMultiset] at hc
-    simp only [hσ, ↓reduceIte, AddMonoidAlgebra.coeff_zero, Finsupp.zero_apply] at hc
+    simp only [hσ, ↓reduceIte, AddMonoidAlgebra.coeff_zero, zero_apply] at hc
     exact Poly.mem_monos.mp hν hc
 
 theorem overPub_mul {pub : α → Bool} {p q : Poly α} (hp : OverPub pub p) (hq : OverPub pub q) :

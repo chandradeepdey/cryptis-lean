@@ -166,6 +166,13 @@ private theorem list_count_eq_zero_of_lt {x : α} {l : List α} (h : ∀ y ∈ l
     l.count x = 0 :=
   List.count_eq_zero.mpr fun hx => lt_irrefl x (h x hx)
 
+private theorem list_count_cons_eq_zero_of_lt {x a : α} {l : List α}
+    (hxa : x < a) (hl : ∀ z ∈ l, a ≤ z) : (a :: l).count x = 0 :=
+  list_count_eq_zero_of_lt fun z hz => by
+    rcases List.mem_cons.mp hz with rfl | hz
+    · exact hxa
+    · exact lt_of_lt_of_le hxa (hl z hz)
+
 private theorem lexLt_list_iff_exists_count {l₁ l₂ : List α}
     (hs₁ : l₁.Pairwise (· ≤ ·)) (hs₂ : l₂.Pairwise (· ≤ ·)) (hlen : l₁.length = l₂.length) :
     compare l₁ l₂ = .lt ↔
@@ -186,21 +193,10 @@ private theorem lexLt_list_iff_exists_count {l₁ l₂ : List α}
       · have hcmp : compare a b = .lt := compare_lt_iff_lt.mpr hab
         simp only [hcmp, Ordering.then, true_iff]
         refine ⟨a, fun y hy => ?_, ?_⟩
-        · have h₁ : ∀ z ∈ a :: l₁, y < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact hy
-            · exact lt_of_lt_of_le hy (hs₁.1 z hz)
-          have h₂ : ∀ z ∈ b :: l₂, y < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact lt_trans hy hab
-            · exact lt_of_lt_of_le (lt_trans hy hab) (hs₂.1 z hz)
-          rw [list_count_eq_zero_of_lt h₁, list_count_eq_zero_of_lt h₂]
-        · have h₂ : ∀ z ∈ b :: l₂, a < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact hab
-            · exact lt_of_lt_of_le hab (hs₂.1 z hz)
-          rw [list_count_eq_zero_of_lt h₂, List.count_cons_self]
-          exact Nat.succ_pos _
+        · rw [list_count_cons_eq_zero_of_lt hy hs₁.1,
+            list_count_cons_eq_zero_of_lt (lt_trans hy hab) hs₂.1]
+        · rw [list_count_cons_eq_zero_of_lt hab hs₂.1, List.count_cons_self]
+          omega
       · simp only [Std.ReflCmp.compare_self, Ordering.then]
         rw [ih hs₁.2 hs₂.2 hlen]
         constructor <;> rintro ⟨x, hlt, hgt⟩ <;> refine ⟨x, fun y hy => ?_, ?_⟩
@@ -212,22 +208,10 @@ private theorem lexLt_list_iff_exists_count {l₁ l₂ : List α}
         simp only [hcmp, Ordering.then, reduceCtorEq, false_iff, not_exists, not_and, not_lt]
         intro x hlt
         rcases lt_trichotomy x b with hxb | rfl | hbx
-        · have h₁ : ∀ z ∈ a :: l₁, x < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact lt_trans hxb hba
-            · exact lt_of_lt_of_le (lt_trans hxb hba) (hs₁.1 z hz)
-          rw [list_count_eq_zero_of_lt h₁]; exact Nat.zero_le _
-        · have h₁ : ∀ z ∈ a :: l₁, x < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact hba
-            · exact lt_of_lt_of_le hba (hs₁.1 z hz)
-          rw [list_count_eq_zero_of_lt h₁]; exact Nat.zero_le _
-        · have h₁ : ∀ z ∈ a :: l₁, b < z := fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz
-            · exact hba
-            · exact lt_of_lt_of_le hba (hs₁.1 z hz)
-          have := hlt b hbx
-          rw [list_count_eq_zero_of_lt h₁, List.count_cons_self] at this
+        · rw [list_count_cons_eq_zero_of_lt (lt_trans hxb hba) hs₁.1]; omega
+        · rw [list_count_cons_eq_zero_of_lt hba hs₁.1]; omega
+        · have := hlt b hbx
+          rw [list_count_cons_eq_zero_of_lt hba hs₁.1, List.count_cons_self] at this
           omega
 
 theorem lexLt_iff_exists_count {s t : Multiset α} (hcard : s.card = t.card) :

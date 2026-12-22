@@ -101,24 +101,20 @@ private theorem toFrac_height_le (t : PreTerm) :
     · exact Frac.allVars_one _
     · exact Frac.allVars_var.mpr le_rfl
   | op1 o t ih =>
-    have hlt : ∀ x : PreTerm, x.height ≤ t.height → x.height ≤ (PreTerm.op1 o t).height :=
-      fun _ h => le_trans h (Nat.le_succ _)
     cases o <;> simp only [toFrac]
     · exact Frac.allVars_var.mpr le_rfl
     · exact Frac.allVars_var.mpr le_rfl
-    · exact fun x hx => hlt x (Frac.allVars_neg ih x hx)
-    · exact fun x hx => hlt x (Frac.allVars_inv ih x hx)
+    · exact fun x hx => by have := Frac.allVars_neg ih x hx; simp [height]; omega
+    · exact fun x hx => by have := Frac.allVars_inv ih x hx; simp [height]; omega
     · exact Frac.allVars_var.mpr le_rfl
   | op2 o t₁ t₂ ih₁ ih₂ =>
-    have hlt₁ : ∀ x : PreTerm, x.height ≤ t₁.height → x.height ≤ (PreTerm.op2 o t₁ t₂).height :=
-      fun _ h => le_trans h (Nat.le_succ_of_le (le_max_left _ _))
-    have hlt₂ : ∀ x : PreTerm, x.height ≤ t₂.height → x.height ≤ (PreTerm.op2 o t₁ t₂).height :=
-      fun _ h => le_trans h (Nat.le_succ_of_le (le_max_right _ _))
     cases o <;> simp only [toFrac]
     · exact Frac.allVars_var.mpr le_rfl
     · exact Frac.allVars_var.mpr le_rfl
-    · exact Frac.allVars_add (fun x hx => hlt₁ x (ih₁ x hx)) (fun x hx => hlt₂ x (ih₂ x hx))
-    · exact Frac.allVars_mul (fun x hx => hlt₁ x (ih₁ x hx)) (fun x hx => hlt₂ x (ih₂ x hx))
+    · exact Frac.allVars_add (fun x hx => by have := ih₁ x hx; simp [height]; omega)
+        (fun x hx => by have := ih₂ x hx; simp [height]; omega)
+    · exact Frac.allVars_mul (fun x hx => by have := ih₁ x hx; simp [height]; omega)
+        (fun x hx => by have := ih₂ x hx; simp [height]; omega)
     · exact Frac.allVars_var.mpr le_rfl
     · exact Frac.allVars_var.mpr le_rfl
 
@@ -129,16 +125,16 @@ private theorem toFrac_height_lt {t : PreTerm} (hm : isMod t = true) :
     cases o <;> simp_all [isMod, toFrac, Frac.allVars_zero, Frac.allVars_one]
   | op1 o t =>
     cases o <;> simp_all [isMod, toFrac]
-    · exact fun x hx => Nat.lt_succ_of_le (Frac.allVars_neg (toFrac_height_le t) x hx)
-    · exact fun x hx => Nat.lt_succ_of_le (Frac.allVars_inv (toFrac_height_le t) x hx)
+    · exact fun x hx => by have := Frac.allVars_neg (toFrac_height_le t) x hx; simp [height]; omega
+    · exact fun x hx => by have := Frac.allVars_inv (toFrac_height_le t) x hx; simp [height]; omega
   | op2 o t₁ t₂ =>
     cases o <;> simp_all [isMod, toFrac]
     · exact Frac.allVars_add
-        (fun x hx => Nat.lt_succ_of_le (le_trans (toFrac_height_le t₁ x hx) (le_max_left _ _)))
-        (fun x hx => Nat.lt_succ_of_le (le_trans (toFrac_height_le t₂ x hx) (le_max_right _ _)))
+        (fun x hx => by have := toFrac_height_le t₁ x hx; simp [height]; omega)
+        (fun x hx => by have := toFrac_height_le t₂ x hx; simp [height]; omega)
     · exact Frac.allVars_mul
-        (fun x hx => Nat.lt_succ_of_le (le_trans (toFrac_height_le t₁ x hx) (le_max_left _ _)))
-        (fun x hx => Nat.lt_succ_of_le (le_trans (toFrac_height_le t₂ x hx) (le_max_right _ _)))
+        (fun x hx => by have := toFrac_height_le t₁ x hx; simp [height]; omega)
+        (fun x hx => by have := toFrac_height_le t₂ x hx; simp [height]; omega)
 
 private theorem toVec_height_le (t : PreTerm) :
     (∀ k, toVec t k ≠ 0 → k.height ≤ t.height) ∧
@@ -154,46 +150,32 @@ private theorem toVec_height_le (t : PreTerm) :
       split_ifs <;> [exact Frac.allVars_one _; exact Frac.allVars_zero _]
   induction t with
   | op0 o =>
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact ⟨fun _ h => absurd rfl h, fun _ => Frac.allVars_zero _⟩
+    cases o <;> simp only [toVec] <;> try exact hbasis _
+    exact ⟨fun _ h => absurd rfl h, fun _ => Frac.allVars_zero _⟩
   | op1 o t ih =>
-    have hlt : ∀ x : PreTerm, x.height ≤ t.height → x.height ≤ (PreTerm.op1 o t).height :=
-      fun _ h => le_trans h (Nat.le_succ _)
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact ⟨fun k hk => hlt k (ih.1 k (by simpa using hk)),
-        fun k x hx => hlt x (Frac.allVars_neg (ih.2 k) x (by simpa using hx))⟩
+    cases o <;> simp only [toVec] <;> try exact hbasis _
+    exact ⟨fun k hk => by have := ih.1 k (by simpa using hk); simp [height]; omega,
+      fun k x hx => by have := Frac.allVars_neg (ih.2 k) x (by simpa using hx); simp [height]; omega⟩
   | op2 o t₁ t₂ ih₁ ih₂ =>
-    have hlt₁ : ∀ x : PreTerm, x.height ≤ t₁.height → x.height ≤ (PreTerm.op2 o t₁ t₂).height :=
-      fun _ h => le_trans h (Nat.le_succ_of_le (le_max_left _ _))
-    have hlt₂ : ∀ x : PreTerm, x.height ≤ t₂.height → x.height ≤ (PreTerm.op2 o t₁ t₂).height :=
-      fun _ h => le_trans h (Nat.le_succ_of_le (le_max_right _ _))
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · refine ⟨fun k hk => ?_, fun k => Frac.allVars_add (fun x hx => hlt₁ x (ih₁.2 k x hx))
-        (fun x hx => hlt₂ x (ih₂.2 k x hx))⟩
+    cases o <;> simp only [toVec] <;> try exact hbasis _
+    · refine ⟨fun k hk => ?_, fun k => Frac.allVars_add
+        (fun x hx => by have := ih₁.2 k x hx; simp [height]; omega)
+        (fun x hx => by have := ih₂.2 k x hx; simp [height]; omega)⟩
       by_cases h1 : toVec t₁ k = 0
-      · exact hlt₂ k (ih₂.1 k (by simpa [h1] using hk))
-      · exact hlt₁ k (ih₁.1 k h1)
-    · refine ⟨fun k hk => hlt₁ k (ih₁.1 k fun h0 => hk <| by
-          rw [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
-            Finsupp.smul_apply _ _ k, h0, mul_zero]),
+      · have := ih₂.1 k (by simpa [h1] using hk); simp [height]; omega
+      · have := ih₁.1 k h1; simp [height]; omega
+    · refine ⟨fun k hk => by
+          have := ih₁.1 k fun h0 => hk <| by
+            rw [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
+              smul_apply _ _ k, h0, mul_zero]
+          simp [height]; omega,
         fun k x hx => ?_⟩
       have hx' : x ∈ Frac.vars (toFrac t₂ * toVec t₁ k) := by
         rwa [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
-          Finsupp.smul_apply _ _ k] at hx
-      exact Frac.allVars_mul (fun y hy => hlt₂ y (toFrac_height_le t₂ y hy))
-        (fun y hy => hlt₁ y (ih₁.2 k y hy)) x hx'
+          smul_apply _ _ k] at hx
+      exact Frac.allVars_mul
+        (fun y hy => by have := toFrac_height_le t₂ y hy; simp [height]; omega)
+        (fun y hy => by have := ih₁.2 k y hy; simp [height]; omega) x hx'
 
 private theorem toVec_height_lt {t : PreTerm} (hd : isDh t = true) :
     (∀ k, toVec t k ≠ 0 → k.height < t.height) ∧
@@ -204,26 +186,28 @@ private theorem toVec_height_lt {t : PreTerm} (hd : isDh t = true) :
     exact Frac.allVars_zero _
   | op1 o t =>
     cases o <;> simp_all [isDh, toVec]
-    exact ⟨fun k hk => Nat.lt_succ_of_le ((toVec_height_le t).1 k (by simpa using hk)),
-      fun k x hx => Nat.lt_succ_of_le (Frac.allVars_neg ((toVec_height_le t).2 k) x (by simpa using hx))⟩
+    exact ⟨fun k hk => by have := (toVec_height_le t).1 k (by simpa using hk); simp [height]; omega,
+      fun k x hx => by have := Frac.allVars_neg ((toVec_height_le t).2 k) x (by simpa using hx); simp [height]; omega⟩
   | op2 o t₁ t₂ =>
     cases o <;> simp_all [isDh, toVec]
     · refine ⟨fun k hk => ?_, fun k => Frac.allVars_add
-        (fun x hx => Nat.lt_succ_of_le (le_trans ((toVec_height_le t₁).2 k x hx) (le_max_left _ _)))
-        (fun x hx => Nat.lt_succ_of_le (le_trans ((toVec_height_le t₂).2 k x hx) (le_max_right _ _)))⟩
+        (fun x hx => by have := (toVec_height_le t₁).2 k x hx; simp [height]; omega)
+        (fun x hx => by have := (toVec_height_le t₂).2 k x hx; simp [height]; omega)⟩
       by_cases h1 : toVec t₁ k = 0
-      · exact Nat.lt_succ_of_le (le_trans ((toVec_height_le t₂).1 k (by simpa [h1] using hk)) (le_max_right _ _))
-      · exact Nat.lt_succ_of_le (le_trans ((toVec_height_le t₁).1 k h1) (le_max_left _ _))
-    · refine ⟨fun k hk => Nat.lt_succ_of_le (le_trans ((toVec_height_le t₁).1 k fun h0 => hk <| by
-          rw [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
-            Finsupp.smul_apply _ _ k, h0, mul_zero]) (le_max_left _ _)),
+      · have := (toVec_height_le t₂).1 k (by simpa [h1] using hk); simp [height]; omega
+      · have := (toVec_height_le t₁).1 k h1; simp [height]; omega
+    · refine ⟨fun k hk => by
+          have := (toVec_height_le t₁).1 k fun h0 => hk <| by
+            rw [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
+              smul_apply _ _ k, h0, mul_zero]
+          simp [height]; omega,
         fun k x hx => ?_⟩
       have hx' : x ∈ Frac.vars (toFrac t₂ * toVec t₁ k) := by
         rwa [show (SMul.smul (toFrac t₂) (toVec t₁)) k = toFrac t₂ * toVec t₁ k from
-          Finsupp.smul_apply _ _ k] at hx
+          smul_apply _ _ k] at hx
       exact Frac.allVars_mul
-        (fun y hy => Nat.lt_succ_of_le (le_trans (toFrac_height_le t₂ y hy) (le_max_right _ _)))
-        (fun y hy => Nat.lt_succ_of_le (le_trans ((toVec_height_le t₁).2 k y hy) (le_max_left _ _)))
+        (fun y hy => by have := toFrac_height_le t₂ y hy; simp [height]; omega)
+        (fun y hy => by have := (toVec_height_le t₁).2 k y hy; simp [height]; omega)
         x hx'
 
 /-! ### Extensionality and unfolding -/
@@ -291,29 +275,27 @@ theorem tsizeBody_congr {f g : PreTerm → ℕ} {pt : PreTerm}
 theorem tsizeRec_eq {n₁ n₂ : ℕ} {pt : PreTerm} (h₁ : pt.height ≤ n₁) (h₂ : pt.height ≤ n₂) :
     tsizeRec n₁ pt = tsizeRec n₂ pt := by
   induction n₁ generalizing n₂ pt with
-  | zero => exact absurd (lt_of_lt_of_le (height_pos pt) h₁) (Nat.lt_irrefl 0)
+  | zero => have := height_pos pt; omega
   | succ n₁ ih =>
     cases n₂ with
-    | zero => exact absurd (lt_of_lt_of_le (height_pos pt) h₂) (Nat.lt_irrefl 0)
-    | succ n₂ =>
-      exact tsizeBody_congr fun x hx => ih (Nat.le_of_lt_succ (lt_of_lt_of_le hx h₁))
-        (Nat.le_of_lt_succ (lt_of_lt_of_le hx h₂))
+    | zero => have := height_pos pt; omega
+    | succ n₂ => exact tsizeBody_congr fun x hx => ih (by omega) (by omega)
 
 @[rocq_alias cryptis.PreTerm.tsize_unfold]
 theorem tsize_unfold (pt : PreTerm) : tsize pt = tsizeBody tsize pt := by
   have hpos : 0 < pt.height := height_pos pt
-  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hpos)
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : pt.height ≠ 0)
   rw [tsize, hk, tsizeRec]
-  exact tsizeBody_congr fun x hx => tsizeRec_eq (Nat.le_of_lt_succ (hk ▸ hx)) le_rfl
+  exact tsizeBody_congr fun x hx => tsizeRec_eq (by omega) le_rfl
 
 @[rocq_alias cryptis.PreTerm.tsize_pos]
 theorem tsize_pos (pt : PreTerm) : 0 < tsize pt := by
   rw [tsize_unfold]
   unfold tsizeBody
   split_ifs
-  · exact Nat.succ_pos _
-  · exact Nat.succ_pos _
-  · cases pt <;> exact Nat.succ_pos _
+  · omega
+  · omega
+  · cases pt <;> dsimp only <;> omega
 
 @[rocq_alias cryptis.PreTerm.tsize_free]
 theorem tsize_free {pt : PreTerm} (h : isNonFree pt = false) :

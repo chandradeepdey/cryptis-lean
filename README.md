@@ -3,9 +3,9 @@
 [Cryptis](https://github.com/arthuraa/cryptis) is a separation logic for proving cryptographic
 protocols correct against a Dolev-Yao-style symbolic attacker. This repository is its Lean port,
 built on [Iris-Lean](https://github.com/leanprover-community/iris-lean) and
-[Mathlib](https://github.com/leanprover-community/mathlib4). It covers the core library and the
-`nsl`, `iso_dh` and `hmqv` case studies of Cryptis. [PORTING.md](PORTING.md) relates every Rocq
-file to its Lean module, describes the conventions and design of the port, and lists the
+[Mathlib](https://github.com/leanprover-community/mathlib4). It covers the core library and all
+case studies of Cryptis outside the Actris-based session library. [PORTING.md](PORTING.md) relates
+every Rocq file to its Lean module, describes the conventions and design of the port, and lists the
 Iris-Lean deficiencies that Cryptis works around.
 
 ## Core library
@@ -14,10 +14,9 @@ In the `Cryptis` directory you will find:
 
 - `Lib/*`: Multisets, finite functions, signed multisets, multivariate polynomials, rational
   functions, free vectors, polynomial restriction, encodings of Lean data as HeapLang values,
-  HeapLang list programs, ghost state indexed by namespaces and attached to ghost names,
-  replicated state, mutable term sets, total-WP tactics, and the adequacy of total WPs.
-- `Lib/DH`, `Lib/HMQV`: Diffie–Hellman key shares and the HMQV key, with its injectivity and
-  secrecy properties.
+  HeapLang list programs, ghost state indexed by namespaces and attached to ghost names, mutable
+  term sets, literal-evaluation rules for WP tactics, and the adequacy of total WPs.
+- `Lib/DH`: Diffie–Hellman key shares and secret-exponent lemmas.
 - `Core/PreTerm/*`, `Core/Term/*`: Cryptographic terms, with rational-function exponents and
   free-module Diffie–Hellman values in normal form; the field of exponents acting on the
   Diffie–Hellman vector space; sizes, nonces, subterms, presentations, and message functions
@@ -36,15 +35,20 @@ In the `Cryptis` directory you will find:
 
 In the `CryptisExamples` directory you will find:
 
-- `AgreementLib`: Shared ledgers, session runners, and list checks for injective-agreement games.
-- `NSL`: Needham–Schroeder–Lowe public-key protocol: a session key is public only if a
-  participant's secret key is, and in the secrecy game (`nsl_secure`) keys stay unguessable and
-  are never reused.
-- `IsoDH`: ISO protocol with Diffie–Hellman key exchange and digital signatures, with a secrecy
-  game (`iso_dh_secure`) that includes forward secrecy.
-- `HMQV`: The three-message HMQV authenticated key exchange, with four games: forward secrecy
-  (`hmqv_secure`), resistance to key-compromise impersonation (`hmqv_kci_secure`), key
-  independence (`hmqv_key_independence`) and injective agreement (`hmqv_agreement`).
+- `AgreementLib`, `AList`: Shared ledgers, session runners, list checks, and term-keyed association
+  lists for case studies.
+- `ChallengeResponse`, `Permanent`, `Counter`, `NSLAuth`, `NSLSecr`: Small standalone protocols
+  illustrating signatures, persistent state, monotonic counters, and Needham–Schroeder–Lowe
+  authentication and secrecy.
+- `NSL`, `NSLDH`, `IsoDH`: Needham–Schroeder–Lowe (public-key and Diffie–Hellman) and signed
+  ISO-DH key-exchange protocols, each with a secrecy game.
+- `HMQV`, `OPAQUE`: The HMQV authenticated key exchange and the OPAQUE asymmetric PAKE protocol,
+  each with a suite of security games (forward secrecy, KCI, key independence, injective agreement,
+  and for OPAQUE offline guessing and OPRF evaluation).
+- `TLS13`, `CompositeGame`: A TLS 1.3 handshake model and a composite security game running
+  NSL-DH, challenge-response, and chained TLS 1.3 sessions on the same network.
+- `GenConn`, `Conn`, `RPC`, `Store`: Secure bidirectional connections built on ISO-DH, an RPC
+  layer, and a replicated key-value store with its security game.
 
 ## Building
 

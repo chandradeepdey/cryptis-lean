@@ -1,13 +1,12 @@
 # Porting Cryptis to Iris-Lean
 
-This repository ports the core library of Cryptis (the opam package `rocq-cryptis`) and three of
-its case studies, `nsl`, `iso_dh` and `hmqv` (along with `agreement_lib`, from
-`rocq-cryptis-examples`), as of Cryptis `master` at commit `7585622`. Later Cryptis commits are
-ported by diffing against `7585622`. The session library `rocq-cryptis-session`, which is built
-on Actris, and the other case studies are not ported.
+This repository ports the core library of Cryptis (the opam package `rocq-cryptis`) and all case
+studies in `rocq-cryptis-examples`, as of Cryptis `master` at commit `60d0478`. Later Cryptis
+commits are ported by diffing against `60d0478`. The session library `rocq-cryptis-session`, which
+is built on Actris, is not ported.
 
-The port builds on Lean `v4.36.0` (`lean-toolchain`), Mathlib `v4.36.0` and Iris-Lean at commit
-`abed948c` (`lakefile.toml`, with the exact revisions in `lake-manifest.json`).
+The port builds on Lean `v4.37.1` (`lean-toolchain`), Mathlib `v4.37.1` and Iris-Lean at commit
+`dcaf9699` (`lakefile.toml`, with the exact revisions in `lake-manifest.json`).
 
 ## What Lean and Mathlib bring
 
@@ -115,11 +114,12 @@ The port builds on Lean `v4.36.0` (`lean-toolchain`), Mathlib `v4.36.0` and Iris
   `Field` and `Term.G` is a Mathlib `CommGroup` whose `Additive Term.G` is a `Module Term.E`,
   with `Term.log b` extracting the rational exponent at base `b`. `Core/Term/Presentation`
   constructs canonical term presentations for polynomials and rational functions.
-- **Diffie–Hellman and HMQV** (`Lib/DH`, `Lib/HMQV`). Shares and secrets are terms (`g.exp a`,
-  `hmqvK …`), with logarithms in `Frac Term`. HMQV injectivity (`hmqvK_inj`, `hmqvK_inj_vetted`,
-  `hmqvK_inj'`) compares linear coefficients in the largest hash multiplier (`frac_lin`), and
-  secrecy (`isPublic_hmqvK_*`) applies `DH.isPublic_dh_secret_inv_of_le` to surviving monomials
-  in the numerator of `toFrac (log g K)`. Rocq's `ephemeral` is `hmqvEphemeral`.
+- **Diffie–Hellman and HMQV** (`Lib/DH`, `CryptisExamples/HMQV/Proofs/Key`). Shares and secrets
+  are terms (`g.exp a`, `hmqvK …`), with logarithms in `Frac Term`. HMQV injectivity
+  (`hmqvK_inj_cross`, `hmqvK_apart_ne_one`, `hmqvK_inj`) combines multiplier-size comparison
+  (`frac_lin`) with primality of linear exponents, and secrecy (`isPublic_hmqvK_*`) applies
+  `DH.isPublic_dh_secret_inv_of_le` to surviving monomials in the numerator of `toFrac (log g K)`.
+  Rocq's `ephemeral` is `hmqvEphemeral`.
 - **Sizes, nonces and subterms.** `isPublic` and other recursions on terms use `Term.tsizeRec`
   (Rocq `term_lt_rect`). The nonces of a term are a `Finset Nonce` and its subterms a
   `Finset Term`.
@@ -262,7 +262,7 @@ Most of the workarounds are local and marked as upstream candidates.
   relatives take an element of `F.ap (IProp GF)`, from which Lean cannot recover `F`, so with
   several `ElemG` instances in scope, as in Cryptis's ghost state, the functor has to be named:
   `iOwn_alloc (F := DFracAgree.DFracAgreeRF …)` in `Cryptis/Core/Public.lean`,
-  `termOwn_alloc (F := GhostVarF A)` in `Cryptis/Lib/Replica.lean`.
+  `termOwn_alloc (F := GhostVarF A)` in `CryptisExamples/Store/Proofs/Replica.lean`.
 
 ### HeapLang and the WP tactics
 
@@ -272,27 +272,12 @@ Most of the workarounds are local and marked as upstream candidates.
   register new binding forms. Cryptis turns it off in `lakefile.toml` and runs
   `linter.cryptis.heapLangFreeVars` (`Cryptis/Lib/HeapLangLinter.lean`), a copy of its analysis
   that also recognises these two syntax kinds.
-- **The WP tactics handle only partial WPs.** Cryptis's specs come in a total version (`twp_`),
-  from which the partial one is derived, but `wp_pure`, `wp_bind`, `wp_apply` and their
-  relatives only accept `WP e {{ Φ }}`. Iris-Lean also lacks
-  `twp_alloc`. `Cryptis/Lib/TwpTactics.lean` provides `twp_pure`, `twp_pures`, `twp_rec`,
-  `twp_bind`, `twp_apply` and `twp_smart_apply`, copied from Iris-Lean's `ProofMode.lean`, with
-  `twp_alloc` and `triple_of_twp`.
 - **`wp_pures` looks for a redex before simplifying.** It takes pure steps while it finds a
   redex, and only when it finds none does it fall back to `wp_finish`, which simplifies the
   program and stops. After a case split substitutes a result such as `encode none` into
   `match r with …`, the `match` is a redex only once `encode none` is simplified to `none()`, so
   `wp_pures` alone simplifies and stops. The case studies write `wp_expr_simp` after such case
   splits (`… <;> wp_expr_simp`, then `wp_pures`).
-- **Pure steps produce no later credits.** Iris-Lean's `wp_pure` strips one later from the
-  hypotheses at each step, but has no `credit:` option producing `£ 1`, which Rocq proofs use to
-  strip a later at a moment of their choosing, such as inside an invariant opening after the last
-  step. The case studies arrange for a pure step to follow: in the HMQV games, where a session
-  key is public only two laters later, the secrecy check splits cases before the pure steps of
-  the assertion (`CryptisExamples/HMQV/Games/KCI.lean`, `ForwardSecrecy.lean`,
-  `KeyIndependence.lean`), and the ISO-DH proofs strip the later of the escrowed resources with
-  a following pure step. The decryption specs strip the later of the stored invariant with the
-  program step.
 - **`wp_expr_simp` does not substitute under `assert`.** Its simp set lacks the substitution
   lemma for `Exp.assert`, so a program that asserts a condition on a bound variable gets stuck
   under an `Exp.subst`. `Cryptis/Upstream/Iris/HeapLangAssert.lean` adds `subst_assert` to the
@@ -304,7 +289,7 @@ Most of the workarounds are local and marked as upstream candidates.
   `∗` is at 35, so the modality covers only `A`. Cryptis writes `|==> (A ∗ B)`.
 - **`.@` does not associate.** Iris-Lean declares the namespace operator as a plain `infix:80`, so
   Rocq's `N.@"client".@kR` does not parse as intended and is written `(N.@"client").@kR`
-  (`Cryptis/Lib/Replica.lean`). Declaring it `infixl` would remove the parentheses.
+  (`CryptisExamples/Store/Proofs/Replica.lean`). Declaring it `infixl` would remove the parentheses.
 - **`•` is also the camera operation.** Iris-Lean writes the camera operation as `•` at
   precedence 60, below Mathlib's `•` (73) and `*` (70), so `a • x * b • y` parses as
   `a • (x * b • y)` and fails to typecheck. Expressions that mix the action of `Term.E` on
@@ -332,7 +317,7 @@ Most of the workarounds are local and marked as upstream candidates.
   countability of products, sums and options, and along a left inverse (`Countable.lean`); the
   injectivity of `.@` (`ndot_inj`), a `solve_ndisj` tactic and `Pos.Countable Unit`
   (`Namespaces.lean`); and BI lemmas about disjunctions, pure guards, updates, later credits and
-  big separating conjunctions (`BILemmas.lean`). `twp_alloc` is in `Cryptis/Lib/TwpTactics.lean`.
+  big separating conjunctions (`BILemmas.lean`).
 
 ### Lean
 
@@ -351,8 +336,6 @@ Most of the workarounds are local and marked as upstream candidates.
   Leibniz.
 - An entailment `h : ⊢ P` is passed to a wand premise as `%h`; a bare `h` after `$$` is read as
   a hypothesis name.
-- Iris-Lean's HeapLang state interpretation ignores the step counter, so `Cryptis.Lib.Adequacy`
-  needs no `mono_nat` ghost state.
 - Iris-Lean has no concrete `gset` or `gmap`. It has the classes `Set`/`FiniteSet`
   (`Iris/Std/GenSets.lean`) and `PartialMap`/`FiniteMap` (`Iris/Std/PartialMap.lean`), with
   instances for `Std.ExtTreeSet` and `Std.ExtTreeMap`, and `Pos.Countable` in
@@ -375,8 +358,6 @@ Cryptis.
 
 These Cryptis files also hold generic code:
 
-- `Cryptis/Lib/TwpTactics.lean`: the total-WP proof-mode tactics, `twp_alloc` and
-  `triple_of_twp` (Iris-Lean, `Iris/HeapLang/ProofMode.lean`).
 - `Cryptis/Lib/Ord.lean`: all of it (Mathlib or Batteries).
 - `Cryptis/Lib/ListSort.lean`: the `leOrd` sorting lemmas (Mathlib, `List.mergeSort`).
 - `Cryptis/Lib/HeapLangLinter.lean`: the candidate is an extensible version of Iris-Lean's
@@ -416,7 +397,6 @@ These Cryptis files also hold generic code:
 | `cryptis/lib/frac.v` | `Cryptis.Lib.Frac` | ported; backed by Mathlib `FractionRing (MvPolynomial α ℤ)` |
 | `cryptis/lib/gen_adequacy.v` | `Cryptis.Lib.GenAdequacy` | ported |
 | `cryptis/lib/gmeta.v` | `Cryptis.Lib.GMeta` | ported; camera is Iris-Lean's `MetaUR` |
-| `cryptis/lib/hmqv.v` | `Cryptis.Lib.HMQV` | ported; `hmqvY`, `hmqvK` are `Term`s; `ephemeral` is `hmqvEphemeral`; programs in `HL` |
 | `cryptis/lib/list.v` | `Cryptis.Lib.List` | ported; total and partial specs |
 | `cryptis/lib/list_match.v` | `Cryptis.Lib.ListMatch` | ported; a closure-passing HeapLang loop |
 | `cryptis/lib/list_sort.v` | `Cryptis.Lib.ListSort` | ported; mostly aliases to core Lean |
@@ -425,7 +405,6 @@ These Cryptis files also hold generic code:
 | `cryptis/lib/nown.v` | `Cryptis.Lib.NOwn` | ported; generic over `ElemG GF F` |
 | `cryptis/lib/poly.v` | `Cryptis.Lib.Poly` | ported; backed by Mathlib `MvPolynomial α ℤ` |
 | `cryptis/lib/poly_restrict.v` | `Cryptis.Lib.PolyRestrict` | ported |
-| `cryptis/lib/replica.v` | `Cryptis.Lib.Replica` | ported; the ghost state is Iris-Lean's `GhostVarG` |
 | `cryptis/lib/repr.v` | `Cryptis.Lib.Encode` | ported; `Repr` is `Encode` |
 | `cryptis/lib/saved_prop.v` | `Cryptis.Lib.SavedProp` | ported; on Iris-Lean's `SavedPropG`/`SavedPredG` |
 | `cryptis/lib/size_rec_pred.v` | — | not ported: `isPublic` is defined by well-founded recursion |
@@ -447,90 +426,99 @@ These Cryptis files also hold generic code:
 | `cryptis/role.v` | `Cryptis.Role` | ported |
 | `cryptis/tactics.v` | `Cryptis.Tactics` | ported; tactic lemmas are specs by cases, `_eq` variants are `with h` |
 
-### Case studies (`rocq-cryptis-examples`): 79 files, 15257 lines
+### Case studies (`rocq-cryptis-examples`): 88 files
 
-| Rocq file | Lines | Lean module | Status |
-|---|---:|---|---|
-| `examples/agreement_lib.v` | 294 | `CryptisExamples.AgreementLib` | ported; shared ledgers, session runner, and list checks |
-| `examples/alist.v` | 5 | — | not ported: out of scope |
-| `examples/alist/impl.v` | 48 | — | not ported: out of scope |
-| `examples/alist/proofs.v` | 168 | — | not ported: out of scope |
-| `examples/challenge_response.v` | 237 | — | not ported: out of scope |
-| `examples/composite_game.v` | 296 | — | not ported: out of scope |
-| `examples/conn.v` | 9 | — | not ported: out of scope |
-| `examples/conn/proofs.v` | 124 | — | not ported: out of scope |
-| `examples/conn/proofs/base.v` | 114 | — | not ported: out of scope |
-| `examples/counter.v` | 252 | — | not ported: out of scope |
-| `examples/gen_conn.v` | 70 | — | not ported: out of scope |
-| `examples/gen_conn/impl.v` | 74 | — | not ported: out of scope |
-| `examples/gen_conn/proofs.v` | 383 | — | not ported: out of scope |
-| `examples/gen_conn/proofs/base.v` | 580 | — | not ported: out of scope |
-| `examples/hmqv.v` | 24 | `CryptisExamples.HMQV` | ported; umbrella |
-| `examples/hmqv/games/agreement.v` | 542 | `CryptisExamples.HMQV.Games.Agreement` | ported; namespace `HMQV.Agreement`; ledgers are `LeibnizSet` cameras over `Std.ExtTreeSet Term` |
-| `examples/hmqv/games/forward_secrecy.v` | 272 | `CryptisExamples.HMQV.Games.ForwardSecrecy` | ported; namespace `HMQV.ForwardSecrecy`; laters stripped by pure steps |
-| `examples/hmqv/games/kci.v` | 189 | `CryptisExamples.HMQV.Games.KCI` | ported; namespace `HMQV.KCI`; laters stripped by pure steps |
-| `examples/hmqv/games/key_independence.v` | 180 | `CryptisExamples.HMQV.Games.KeyIndependence` | ported; namespace `HMQV.KeyIndependence` |
-| `examples/hmqv/impl.v` | 92 | `CryptisExamples.HMQV.Impl` | ported; `H` is `tagHash` |
-| `examples/hmqv/proofs.v` | 1 | `CryptisExamples.HMQV.Proofs` | ported; umbrella |
-| `examples/hmqv/proofs/base.v` | 556 | `CryptisExamples.HMQV.Proofs.Base` | ported; `HmqvGpreS` holds its `MetaGS` and saved predicates as fields |
-| `examples/hmqv/proofs/initiator.v` | 144 | `CryptisExamples.HMQV.Proofs.Initiator` | ported |
-| `examples/hmqv/proofs/responder.v` | 213 | `CryptisExamples.HMQV.Proofs.Responder` | ported |
-| `examples/iso_dh.v` | 17 | `CryptisExamples.IsoDH` | ported; umbrella |
-| `examples/iso_dh/game.v` | 355 | `CryptisExamples.IsoDH.Game` | ported; `iso_dh_secure` holds for any `GF` with the HeapLang, Cryptis and ISO-DH ghost state |
-| `examples/iso_dh/impl.v` | 73 | `CryptisExamples.IsoDH.Impl` | ported |
-| `examples/iso_dh/proofs.v` | 1 | `CryptisExamples.IsoDH.Proofs` | ported; umbrella |
-| `examples/iso_dh/proofs/base.v` | 278 | `CryptisExamples.IsoDH.Proofs.Base` | ported; `IsoDHGpreS` holds its `MetaGS` and saved predicates as fields |
-| `examples/iso_dh/proofs/initiator.v` | 214 | `CryptisExamples.IsoDH.Proofs.Initiator` | ported; laters stripped by pure steps |
-| `examples/iso_dh/proofs/responder.v` | 213 | `CryptisExamples.IsoDH.Proofs.Responder` | ported; laters stripped by pure steps |
-| `examples/nsl/game.v` | 255 | `CryptisExamples.NSL.Game` | ported; `nsl_secure` holds for any `GF` with the HeapLang and Cryptis ghost state |
-| `examples/nsl/impl.v` | 54 | `CryptisExamples.NSL.Impl` | ported |
-| `examples/nsl/proofs.v` | 229 | `CryptisExamples.NSL.Proofs` | ported; the persistent assumptions of `wp_init`/`wp_resp` are in their preconditions |
-| `examples/nsl_auth.v` | 367 | — | not ported: out of scope |
-| `examples/nsl_dh.v` | 1 | — | not ported: out of scope |
-| `examples/nsl_dh/game.v` | 358 | — | not ported: out of scope |
-| `examples/nsl_dh/impl.v` | 110 | — | not ported: out of scope |
-| `examples/nsl_dh/proofs.v` | 1 | — | not ported: out of scope |
-| `examples/nsl_dh/proofs/base.v` | 472 | — | not ported: out of scope |
-| `examples/nsl_dh/proofs/initiator.v` | 292 | — | not ported: out of scope |
-| `examples/nsl_dh/proofs/responder.v` | 289 | — | not ported: out of scope |
-| `examples/nsl_secr.v` | 333 | — | not ported: out of scope |
-| `examples/opaque.v` | 1 | — | not ported: out of scope |
-| `examples/opaque/client_proofs.v` | 341 | — | not ported: out of scope |
-| `examples/opaque/game.v` | 490 | — | not ported: out of scope |
-| `examples/opaque/impl.v` | 120 | — | not ported: out of scope |
-| `examples/opaque/server_proofs.v` | 361 | — | not ported: out of scope |
-| `examples/opaque/shared.v` | 564 | — | not ported: out of scope |
-| `examples/permanent.v` | 182 | — | not ported: out of scope |
-| `examples/rpc.v` | 14 | — | not ported: out of scope |
-| `examples/rpc/impl.v` | 65 | — | not ported: out of scope |
-| `examples/rpc/proofs.v` | 393 | — | not ported: out of scope |
-| `examples/rpc/proofs/base.v` | 310 | — | not ported: out of scope |
-| `examples/store.v` | 3 | — | not ported: out of scope |
-| `examples/store/game.v` | 163 | — | not ported: out of scope |
-| `examples/store/impl.v` | 103 | — | not ported: out of scope |
-| `examples/store/proofs.v` | 1 | — | not ported: out of scope |
-| `examples/store/proofs/base.v` | 413 | — | not ported: out of scope |
-| `examples/store/proofs/client.v` | 2 | — | not ported: out of scope |
-| `examples/store/proofs/client/close.v` | 51 | — | not ported: out of scope |
-| `examples/store/proofs/client/connect.v` | 55 | — | not ported: out of scope |
-| `examples/store/proofs/client/create.v` | 53 | — | not ported: out of scope |
-| `examples/store/proofs/client/load.v` | 56 | — | not ported: out of scope |
-| `examples/store/proofs/client/store.v` | 51 | — | not ported: out of scope |
-| `examples/store/proofs/db.v` | 194 | — | not ported: out of scope |
-| `examples/store/proofs/server.v` | 179 | — | not ported: out of scope |
-| `examples/store/proofs/server/create.v` | 62 | — | not ported: out of scope |
-| `examples/store/proofs/server/load.v` | 54 | — | not ported: out of scope |
-| `examples/store/proofs/server/store.v` | 56 | — | not ported: out of scope |
-| `examples/tls13.v` | 12 | — | not ported: out of scope |
-| `examples/tls13/impl.v` | 811 | — | not ported: out of scope |
-| `examples/tls13/proofs.v` | 1 | — | not ported: out of scope |
-| `examples/tls13/proofs/base.v` | 76 | — | not ported: out of scope |
-| `examples/tls13/proofs/cparams.v` | 188 | — | not ported: out of scope |
-| `examples/tls13/proofs/cshare.v` | 242 | — | not ported: out of scope |
-| `examples/tls13/proofs/meth.v` | 107 | — | not ported: out of scope |
-| `examples/tls13/proofs/protocol.v` | 278 | — | not ported: out of scope |
-| `examples/tls13/proofs/sparams.v` | 299 | — | not ported: out of scope |
-| `examples/tls13/proofs/sshare.v` | 421 | — | not ported: out of scope |
+| Rocq file | Lean module | Status |
+|---|---|---|
+| `examples/agreement_lib.v` | `CryptisExamples.AgreementLib` | ported; shared ledgers, session runner, and list checks |
+| `examples/alist.v` | `CryptisExamples.AList` | ported; umbrella |
+| `examples/alist/impl.v` | `CryptisExamples.AList.Impl` | ported |
+| `examples/alist/proofs.v` | `CryptisExamples.AList.Proofs` | ported |
+| `examples/challenge_response.v` | `CryptisExamples.ChallengeResponse` | ported |
+| `examples/composite_game.v` | `CryptisExamples.CompositeGame` | ported |
+| `examples/conn.v` | `CryptisExamples.Conn` | ported; umbrella |
+| `examples/conn/proofs.v` | `CryptisExamples.Conn.Proofs` | ported |
+| `examples/conn/proofs/base.v` | `CryptisExamples.Conn.Proofs.Base` | ported |
+| `examples/counter.v` | `CryptisExamples.Counter` | ported |
+| `examples/gen_conn.v` | `CryptisExamples.GenConn` | ported; umbrella |
+| `examples/gen_conn/impl.v` | `CryptisExamples.GenConn.Impl` | ported |
+| `examples/gen_conn/proofs.v` | `CryptisExamples.GenConn.Proofs` | ported |
+| `examples/gen_conn/proofs/base.v` | `CryptisExamples.GenConn.Proofs.Base` | ported |
+| `examples/hmqv.v` | `CryptisExamples.HMQV` | ported; umbrella |
+| `examples/hmqv/games/agreement.v` | `CryptisExamples.HMQV.Games.Agreement` | ported; namespace `HMQV.Agreement`; ledgers are `LeibnizSet` cameras over `Std.ExtTreeSet Term` |
+| `examples/hmqv/games/forward_secrecy.v` | `CryptisExamples.HMQV.Games.ForwardSecrecy` | ported; namespace `HMQV.ForwardSecrecy`; laters stripped by pure steps |
+| `examples/hmqv/games/kci.v` | `CryptisExamples.HMQV.Games.KCI` | ported; namespace `HMQV.KCI`; laters stripped by pure steps |
+| `examples/hmqv/games/key_independence.v` | `CryptisExamples.HMQV.Games.KeyIndependence` | ported; namespace `HMQV.KeyIndependence` |
+| `examples/hmqv/impl.v` | `CryptisExamples.HMQV.Impl` | ported; `H` is `tagHash` |
+| `examples/hmqv/proofs.v` | `CryptisExamples.HMQV.Proofs` | ported; umbrella |
+| `examples/hmqv/proofs/base.v` | `CryptisExamples.HMQV.Proofs.Base` | ported; `HmqvGpreS` holds its `MetaGS` and saved predicates as fields |
+| `examples/hmqv/proofs/initiator.v` | `CryptisExamples.HMQV.Proofs.Initiator` | ported |
+| `examples/hmqv/proofs/key.v` | `CryptisExamples.HMQV.Proofs.Key` | ported; `hmqvY`, `hmqvK` are `Term`s; `ephemeral` is `hmqvEphemeral` |
+| `examples/hmqv/proofs/responder.v` | `CryptisExamples.HMQV.Proofs.Responder` | ported |
+| `examples/iso_dh.v` | `CryptisExamples.IsoDH` | ported; umbrella |
+| `examples/iso_dh/game.v` | `CryptisExamples.IsoDH.Game` | ported; `iso_dh_secure` holds for any `GF` with the HeapLang, Cryptis and ISO-DH ghost state |
+| `examples/iso_dh/impl.v` | `CryptisExamples.IsoDH.Impl` | ported |
+| `examples/iso_dh/proofs.v` | `CryptisExamples.IsoDH.Proofs` | ported; umbrella |
+| `examples/iso_dh/proofs/base.v` | `CryptisExamples.IsoDH.Proofs.Base` | ported; `IsoDHGpreS` holds its `MetaGS` and saved predicates as fields |
+| `examples/iso_dh/proofs/initiator.v` | `CryptisExamples.IsoDH.Proofs.Initiator` | ported; laters stripped by pure steps |
+| `examples/iso_dh/proofs/responder.v` | `CryptisExamples.IsoDH.Proofs.Responder` | ported; laters stripped by pure steps |
+| `examples/nsl/game.v` | `CryptisExamples.NSL.Game` | ported; `nsl_secure` holds for any `GF` with the HeapLang and Cryptis ghost state |
+| `examples/nsl/impl.v` | `CryptisExamples.NSL.Impl` | ported |
+| `examples/nsl/proofs.v` | `CryptisExamples.NSL.Proofs` | ported; the persistent assumptions of `wp_init`/`wp_resp` are in their preconditions |
+| `examples/nsl_auth.v` | `CryptisExamples.NSLAuth` | ported |
+| `examples/nsl_dh.v` | `CryptisExamples.NSLDH` | ported; umbrella |
+| `examples/nsl_dh/game.v` | `CryptisExamples.NSLDH.Game` | ported |
+| `examples/nsl_dh/impl.v` | `CryptisExamples.NSLDH.Impl` | ported |
+| `examples/nsl_dh/proofs.v` | `CryptisExamples.NSLDH.Proofs` | ported; umbrella |
+| `examples/nsl_dh/proofs/base.v` | `CryptisExamples.NSLDH.Proofs.Base` | ported |
+| `examples/nsl_dh/proofs/initiator.v` | `CryptisExamples.NSLDH.Proofs.Initiator` | ported |
+| `examples/nsl_dh/proofs/responder.v` | `CryptisExamples.NSLDH.Proofs.Responder` | ported |
+| `examples/nsl_secr.v` | `CryptisExamples.NSLSecr` | ported |
+| `examples/opaque.v` | `CryptisExamples.OPAQUE` | ported; umbrella |
+| `examples/opaque/impl.v` | `CryptisExamples.OPAQUE.Impl` | ported |
+| `examples/opaque/proofs.v` | `CryptisExamples.OPAQUE.Proofs` | ported; umbrella |
+| `examples/opaque/proofs/base.v` | `CryptisExamples.OPAQUE.Proofs.Base` | ported |
+| `examples/opaque/proofs/client.v` | `CryptisExamples.OPAQUE.Proofs.Client` | ported |
+| `examples/opaque/proofs/server.v` | `CryptisExamples.OPAQUE.Proofs.Server` | ported |
+| `examples/opaque/games/base.v` | `CryptisExamples.OPAQUE.Games.Base` | ported |
+| `examples/opaque/games/agreement.v` | `CryptisExamples.OPAQUE.Games.Agreement` | ported |
+| `examples/opaque/games/forward_secrecy.v` | `CryptisExamples.OPAQUE.Games.ForwardSecrecy` | ported |
+| `examples/opaque/games/kci.v` | `CryptisExamples.OPAQUE.Games.KCI` | ported |
+| `examples/opaque/games/key_independence.v` | `CryptisExamples.OPAQUE.Games.KeyIndependence` | ported |
+| `examples/opaque/games/offline_guessing.v` | `CryptisExamples.OPAQUE.Games.OfflineGuessing` | ported |
+| `examples/opaque/games/oprf_evaluation.v` | `CryptisExamples.OPAQUE.Games.OprfEvaluation` | ported |
+| `examples/permanent.v` | `CryptisExamples.Permanent` | ported |
+| `examples/rpc.v` | `CryptisExamples.RPC` | ported; umbrella |
+| `examples/rpc/impl.v` | `CryptisExamples.RPC.Impl` | ported |
+| `examples/rpc/proofs.v` | `CryptisExamples.RPC.Proofs` | ported |
+| `examples/rpc/proofs/base.v` | `CryptisExamples.RPC.Proofs.Base` | ported |
+| `examples/store.v` | `CryptisExamples.Store` | ported; umbrella |
+| `examples/store/game.v` | `CryptisExamples.Store.Game` | ported |
+| `examples/store/impl.v` | `CryptisExamples.Store.Impl` | ported |
+| `examples/store/proofs.v` | `CryptisExamples.Store.Proofs` | ported; umbrella |
+| `examples/store/proofs/base.v` | `CryptisExamples.Store.Proofs.Base` | ported |
+| `examples/store/proofs/client.v` | `CryptisExamples.Store.Proofs.Client` | ported; umbrella |
+| `examples/store/proofs/client/close.v` | `CryptisExamples.Store.Proofs.Client.Close` | ported |
+| `examples/store/proofs/client/connect.v` | `CryptisExamples.Store.Proofs.Client.Connect` | ported |
+| `examples/store/proofs/client/create.v` | `CryptisExamples.Store.Proofs.Client.Create` | ported |
+| `examples/store/proofs/client/load.v` | `CryptisExamples.Store.Proofs.Client.Load` | ported |
+| `examples/store/proofs/client/store.v` | `CryptisExamples.Store.Proofs.Client.Store` | ported |
+| `examples/store/proofs/db.v` | `CryptisExamples.Store.Proofs.DB` | ported |
+| `examples/store/proofs/replica.v` | `CryptisExamples.Store.Proofs.Replica` | ported |
+| `examples/store/proofs/server.v` | `CryptisExamples.Store.Proofs.Server` | ported |
+| `examples/store/proofs/server/create.v` | `CryptisExamples.Store.Proofs.Server.Create` | ported |
+| `examples/store/proofs/server/load.v` | `CryptisExamples.Store.Proofs.Server.Load` | ported |
+| `examples/store/proofs/server/store.v` | `CryptisExamples.Store.Proofs.Server.Store` | ported |
+| `examples/tls13.v` | `CryptisExamples.TLS13` | ported; umbrella |
+| `examples/tls13/impl.v` | `CryptisExamples.TLS13.Impl` | ported |
+| `examples/tls13/proofs.v` | `CryptisExamples.TLS13.Proofs` | ported; umbrella |
+| `examples/tls13/proofs/base.v` | `CryptisExamples.TLS13.Proofs.Base` | ported |
+| `examples/tls13/proofs/cparams.v` | `CryptisExamples.TLS13.Proofs.CParams` | ported |
+| `examples/tls13/proofs/cshare.v` | `CryptisExamples.TLS13.Proofs.CShare` | ported |
+| `examples/tls13/proofs/meth.v` | `CryptisExamples.TLS13.Proofs.Meth` | ported |
+| `examples/tls13/proofs/protocol.v` | `CryptisExamples.TLS13.Proofs.Protocol` | ported |
+| `examples/tls13/proofs/sparams.v` | `CryptisExamples.TLS13.Proofs.SParams` | ported |
+| `examples/tls13/proofs/sshare.v` | `CryptisExamples.TLS13.Proofs.SShare` | ported |
 
 ### Sessions (`rocq-cryptis-session`): 19 files, 3796 lines, built on Actris
 

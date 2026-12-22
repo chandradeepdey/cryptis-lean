@@ -80,26 +80,14 @@ private theorem nonces_toVec (pt : PreTerm) :
       split_ifs <;> [exact Frac.allVars_one _; exact Frac.allVars_zero _]
   induction pt with
   | op0 o =>
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact ⟨fun _ h => absurd rfl h, fun _ => Frac.allVars_zero _⟩
+    cases o <;> simp only [toVec] <;> try exact hbasis _
+    exact ⟨fun _ h => absurd rfl h, fun _ => Frac.allVars_zero _⟩
   | op1 o t ih =>
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact ⟨fun k hk => (ih.1 k (by simpa using hk)).trans (by simp [nonces]),
-        fun k y hy => (Frac.allVars_neg (ih.2 k) y (by simpa using hy)).trans (by simp [nonces])⟩
+    cases o <;> simp only [toVec] <;> try exact hbasis _
+    exact ⟨fun k hk => (ih.1 k (by simpa using hk)).trans (by simp [nonces]),
+      fun k y hy => (Frac.allVars_neg (ih.2 k) y (by simpa using hy)).trans (by simp [nonces])⟩
   | op2 o t₁ t₂ ih₁ ih₂ =>
-    cases o <;> simp only [toVec]
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
-    · exact hbasis _
+    cases o <;> simp only [toVec] <;> try exact hbasis _
     · refine ⟨fun k hk => ?_, fun k => Frac.allVars_add
         (fun y hy => (ih₁.2 k y hy).trans (by simp [nonces]))
         (fun y hy => (ih₂.2 k y hy).trans (by simp [nonces]))⟩
@@ -267,7 +255,7 @@ theorem nonces_inv (t : Term) : (inv t).nonces = t.nonces := by
 theorem nonces_ginv (t : Term) : (ginv t).nonces = t.nonces := by
   ext a
   rw [mem_nonces_iff_log, mem_nonces_iff_log]
-  simp only [ne_eq, toFrac_eq_zero_iff, preFrac_log, preVec_ginv, Finsupp.neg_apply,
+  simp only [ne_eq, toFrac_eq_zero_iff, preFrac_log, preVec_ginv, neg_apply,
     neg_eq_zero, atoms, Frac.vars_neg]
 
 @[rocq_alias cryptis.nonces_of_term_TSum_subseteq]
@@ -306,16 +294,16 @@ theorem nonces_gmul_subset (t₁ t₂ : Term) : (gmul t₁ t₂).nonces ⊆ t₁
   obtain ⟨k, hkne, hcase⟩ := (mem_nonces_iff_log a (gmul t₁ t₂)).mp ha
   have hpre : t₁.preVec k.unfold + t₂.preVec k.unfold ≠ 0 := by
     have := toFrac_eq_zero_iff.not.mp hkne
-    rwa [preFrac_log, preVec_gmul, Finsupp.add_apply] at this
+    rwa [preFrac_log, preVec_gmul, add_apply] at this
   rcases hcase with hak | ⟨y, hy, hay⟩
   · by_cases h1 : t₁.preVec k.unfold = 0
     · have h2 : t₂.preVec k.unfold ≠ 0 := by simpa [h1] using hpre
       exact Finset.mem_union_right _ ((PreTerm.nonces_toVec t₂.unfold).1 k.unfold h2 hak)
     · exact Finset.mem_union_left _ ((PreTerm.nonces_toVec t₁.unfold).1 k.unfold h1 hak)
-  · simp only [atoms, preFrac_log, preVec_gmul, Finsupp.add_apply, Finset.mem_image] at hy
+  · simp only [atoms, preFrac_log, preVec_gmul, add_apply, Finset.mem_image] at hy
     obtain ⟨z, hz, rfl⟩ := hy
     have hzwf : z.wf := ((PreTerm.wfDh_toVec (gmul t₁ t₂).wf_unfold).2 k.unfold z (by
-      change z ∈ Frac.vars ((gmul t₁ t₂).preVec k.unfold); rwa [preVec_gmul, Finsupp.add_apply])).1
+      change z ∈ Frac.vars ((gmul t₁ t₂).preVec k.unfold); rwa [preVec_gmul, add_apply])).1
     rw [nonces_fold hzwf] at hay
     exact Frac.allVars_add
       (fun w hw => ((PreTerm.nonces_toVec t₁.unfold).2 k.unfold w hw).trans Finset.subset_union_left)

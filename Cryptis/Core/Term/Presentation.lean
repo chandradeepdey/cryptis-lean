@@ -126,7 +126,7 @@ theorem normalize_eq_of_termEquiv {x y : PreTerm} (h : TermEquiv x y) :
   | gmul_exp g a b =>
     apply gval_eq_of_eq
     ext k
-    simp only [hg_gmul, hg_exp, hf_add, Finsupp.add_apply]
+    simp only [hg_gmul, hg_exp, hf_add, add_apply]
     change (normalize a).toFrac * (normalize g).toVec k +
         (normalize b).toFrac * (normalize g).toVec k =
       ((normalize a).toFrac + (normalize b).toFrac) * (normalize g).toVec k
@@ -140,7 +140,7 @@ theorem normalize_eq_of_termEquiv {x y : PreTerm} (h : TermEquiv x y) :
   | exp_gmul u v x =>
     apply gval_eq_of_eq
     ext k
-    simp only [hg_exp, hg_gmul, Finsupp.add_apply]
+    simp only [hg_exp, hg_gmul, add_apply]
     change (normalize x).toFrac * ((normalize u).toVec k + (normalize v).toVec k) =
       (normalize x).toFrac * (normalize u).toVec k + (normalize x).toFrac * (normalize v).toVec k
     ring
@@ -545,7 +545,7 @@ theorem termEquiv_normalize (t : PreTerm) : TermEquiv t (normalize t) := by
       simp only [Finsupp.sum, hsupp]
       rw [← Finset.sum_neg_distrib]
       refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Finsupp.neg_apply, mkQ_ofFrac_neg ((wfDh_toVec (wf_normalize t)).2 k), neg_smul]
+      rw [neg_apply, mkQ_ofFrac_neg ((wfDh_toVec (wf_normalize t)).2 k), neg_smul]
   | op2 o t₁ t₂ ih₁ ih₂ =>
     cases o with
     | pair => exact .op2 .pair ih₁ ih₂
@@ -582,7 +582,7 @@ theorem termEquiv_normalize (t : PreTerm) : TermEquiv t (normalize t) := by
       rw [hsum_eq _ S Finset.subset_union_left, hsum_eq _ S Finset.subset_union_right,
         hsum_eq _ S Finsupp.support_add, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Finsupp.add_apply,
+      rw [add_apply,
         mkQ_ofFrac_add ((wfDh_toVec (wf_normalize t₁)).2 k) ((wfDh_toVec (wf_normalize t₂)).2 k),
         add_smul]
     | exp =>

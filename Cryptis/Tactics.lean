@@ -82,7 +82,7 @@ theorem twp_getList_cases (l : List α) (n : Nat) (Ψ : Val → IProp GF) :
     (∀ x, ⌜l[n]? = some x⌝ -∗ Ψ hl_val(some(&(encode x)))) ∧ (⌜l[n]? = none⌝ -∗ Ψ hl_val(none()))
       ⊢ WP hl(&getList &(encode l) #n) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_getList
+  wp_apply twp_getList
   cases h : l[n]? with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some x => icases H with ⟨H, -⟩; iapply H $$ %x %rfl
@@ -99,7 +99,7 @@ theorem twp_eqTerm_cases (t₁ t₂ : Term) (Ψ : Val → IProp GF) :
     (⌜t₁ = t₂⌝ -∗ Ψ hl_val(#true)) ∧ (⌜t₁ ≠ t₂⌝ -∗ Ψ hl_val(#false)) ⊢
       WP hl(&eqTerm &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_eqTerm
+  wp_apply twp_eqTerm
   by_cases h : t₁ = t₂
   · rw [decide_eq_true h]; icases H with ⟨H, -⟩; iapply H $$ %h
   · rw [decide_eq_false h]; icases H with ⟨-, H⟩; iapply H $$ %h
@@ -116,7 +116,7 @@ theorem twp_untag_cases (c t : Term) (Ψ : Val → IProp GF) :
       (⌜Spec.untag c t = none⌝ -∗ Ψ hl_val(none())) ⊢
       WP hl(&untag &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_untag
+  wp_apply twp_untag
   cases h : Spec.untag c t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some t' => icases H with ⟨H, -⟩; iapply H $$ %t' %(Spec.untag_eq_some_iff.mp h)
@@ -135,7 +135,7 @@ theorem twp_opened_cases (k t : Term) (Ψ : Val → IProp GF) :
       (⌜Spec.opened k t = none⌝ -∗ Ψ hl_val(none())) ⊢
       WP hl(&opened &(encode k) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_opened
+  wp_apply twp_opened
   cases h : Spec.opened k t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some t' =>
@@ -157,7 +157,7 @@ theorem twp_dec_cases (k c t : Term) (Ψ : Val → IProp GF) :
       (⌜Spec.dec k c t = none⌝ -∗ Ψ hl_val(none())) ⊢
       WP hl(&dec &(encode k) &(encode c) &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_dec
+  wp_apply twp_dec
   cases h : Spec.dec k c t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some t' =>
@@ -179,7 +179,7 @@ theorem twp_listOfTerm_cases (t : Term) (Ψ : Val → IProp GF) :
       (⌜Spec.toList t = none⌝ -∗ Ψ hl_val(none())) ⊢
       WP hl(&listOfTerm &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_listOfTerm
+  wp_apply twp_listOfTerm
   cases h : Spec.toList t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some ts => icases H with ⟨H, -⟩; iapply H $$ %ts %(Spec.toList_eq_some_iff.mp h)
@@ -196,7 +196,7 @@ theorem twp_isKey_cases (t : Term) (Ψ : Val → IProp GF) :
       (⌜Spec.isKey t = none⌝ -∗ Ψ hl_val(none())) ⊢
       WP hl(&isKey &(encode t)) @ s; E [{ Ψ }] := by
   iintro H
-  twp_apply twp_isKey
+  wp_apply twp_isKey
   cases h : Spec.isKey t with
   | none => icases H with ⟨-, H⟩; iapply H $$ %rfl
   | some kt =>

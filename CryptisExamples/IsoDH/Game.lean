@@ -119,7 +119,7 @@ local bi (IProp GF)
 /-- The long-term keys are secret until `lcomp` records that they leaked. -/
 @[rocq_alias cryptis.examples.iso_dh.game_inv]
 noncomputable abbrev gameInv (lcomp : Loc) (skI skR : Key .sign) : IProp GF :=
-  iprop(∃ b : Bool, lcomp ↦ some hl_val(#b) ∗
+  iprop(∃ b : Bool, lcomp ↦ hl_val(#b) ∗
     if b then iprop(isPublic skI ∗ isPublic skR) else iprop(secret skI ∗ secret skR))
 
 @[rocq_alias cryptis.examples.iso_dh.wp_compromise_long_term_keys]

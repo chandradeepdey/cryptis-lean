@@ -58,10 +58,7 @@ theorem mono_ne_zero (m : Multiset α) : mono m ≠ 0 := by
 
 theorem mono_injective : Function.Injective (mono (α := α)) := fun m n h => by
   have hc := congrArg (fun p : Poly α => p.coeff m.toFinsupp) h
-  simp only [mono, MvPolynomial.coeff_monomial, ↓reduceIte] at hc
-  by_contra hne
-  have : n.toFinsupp ≠ m.toFinsupp := fun e => hne (Multiset.toFinsupp.injective e).symm
-  simp [this] at hc
+  simpa [mono] using hc
 
 /-- The finite set of monomials (as multisets) appearing with nonzero coefficient in `p`. -/
 @[rocq_alias cryptis.Poly.monos]
@@ -87,9 +84,7 @@ theorem monos_mono (m : Multiset α) : monos (mono m) = {m} := by
   simp only [mem_monos, mono, MvPolynomial.coeff_monomial, Finset.mem_singleton]
   constructor
   · intro h
-    by_contra hne
-    have : m.toFinsupp ≠ n.toFinsupp := fun e => hne (Multiset.toFinsupp.injective e).symm
-    simp [this] at h
+    simpa using h
   · rintro rfl; simp
 
 theorem monos_eq_empty_iff {p : Poly α} : monos p = ∅ ↔ p = 0 := by
@@ -162,8 +157,7 @@ theorem toSMS_mono (m : Multiset α) : toSMS (mono m) = {m} := by
   rw [count_toSMS, mono, MvPolynomial.coeff_monomial, SMS.count_singleton]
   by_cases h : m = n
   · subst h; simp
-  · have h' : m.toFinsupp ≠ n.toFinsupp := fun e => h (Multiset.toFinsupp.injective e)
-    simp [h', Ne.symm h]
+  · simp [Ne.symm h]
 
 @[simp, rocq_alias cryptis.Poly.car_one]
 theorem toSMS_one : toSMS (1 : Poly α) = {0} := by
@@ -196,8 +190,8 @@ theorem toSMS_monomial (d : α →₀ ℕ) (a : ℤ) :
   by_cases h : d.toMultiset = m
   · have h' : d = m.toFinsupp := by rw [← h, Finsupp.toMultiset_toFinsupp]
     rw [h']; simp
-  · have h' : d ≠ m.toFinsupp := fun e => h (by rw [e, Multiset.toFinsupp_toMultiset])
-    simp [h', Ne.symm h]
+  · have h' : m.toFinsupp ≠ d := fun e => h (by rw [← e, Multiset.toFinsupp_toMultiset])
+    simp only [h', ↓reduceIte, Ne.symm h, smul_zero]
 
 theorem toSMS_mul (p q : Poly α) :
     toSMS (p * q) = (toSMS p).bind fun m => (toSMS q).map fun n => m + n := by
@@ -412,7 +406,7 @@ theorem firstNeg_neg {p : Poly α} (hp : p ≠ 0) : firstNeg (-p) = !firstNeg p 
   | none => exact absurd (minMono_eq_none_iff.mp hm) hp
   | some m =>
     have hne : p.coeff m.toFinsupp ≠ 0 := mem_monos.mp (minMono_spec hm).1
-    simp only [firstNeg, minMono_neg, hm, MvPolynomial.coeff_neg]
+    simp only [firstNeg, minMono_neg, hm, AddMonoidAlgebra.coeff_neg, neg_apply]
     by_cases h : p.coeff m.toFinsupp < 0 <;> simp [h] <;> omega
 
 theorem firstNeg_mul {p q : Poly α} (hp : p ≠ 0) (hq : q ≠ 0) :

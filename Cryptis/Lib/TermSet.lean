@@ -58,7 +58,7 @@ local bi (IProp GF)
 /-- `v` is a term set with elements `xs`, all of which satisfy `φ`. -/
 @[rocq_alias cryptis.is_term_set]
 def isTermSet (φ : Term → IProp GF) (v : Val) (xs : List Term) : IProp GF :=
-  iprop(∃ l : Loc, ⌜v = hl_val(#l)⌝ ∗ l ↦ some (encode xs) ∗ [∗list] x ∈ xs, □ φ x)
+  iprop(∃ l : Loc, ⌜v = hl_val(#l)⌝ ∗ l ↦ encode xs ∗ [∗list] x ∈ xs, □ φ x)
 
 /-- `φ` does not hold of `x`, but can be made to hold. -/
 @[rocq_alias cryptis.fresh_term]
@@ -129,14 +129,14 @@ theorem wp_memTermSet (φ : Term → IProp GF) (x : Term) (xs : List Term) (v : 
       {{ RET hl_val(#(decide (x ∈ xs))); isTermSet φ v xs }} := by
   have heq (y z : Term) : [{ True }] hl(&eqTerm &(encode y) &(encode z))
       [{ RET hl_val(#(decide (y = z))); True }] := by
-    iintro %Ψ - HΨ; twp_apply HL.twp_eqTerm; iapply HΨ $$ [//]
+    iintro %Ψ - HΨ; wp_apply HL.twp_eqTerm; iapply HΨ $$ [//]
   unfold isTermSet
   iintro %Φ ⟨%l, %rfl, Hl, #Hxs⟩ HΦ
   wp_rec
   wp_pures
   wp_load
   iapply twp.to_wp
-  twp_apply twp_memList eqTerm x xs heq $$ [//] with -
+  wp_apply twp_memList eqTerm x xs heq $$ [//] with -
   iapply HΦ
   iexists l
   isplitr

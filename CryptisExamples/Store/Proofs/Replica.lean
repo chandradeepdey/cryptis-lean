@@ -14,13 +14,13 @@ initial value `a₀`. The ghost state of a replica is Iris-Lean's `GhostVarG`. -
 @[expose] public section
 noncomputable section
 
-namespace Cryptis
+namespace CryptisExamples.Store
 
-open Iris Iris.BI Iris.Std Iris.HeapLang Iris.ProofMode DFracAgree
+open Cryptis Iris Iris.BI Iris.Std Iris.HeapLang Iris.ProofMode DFracAgree
 
-attribute [rocq_alias cryptis.replicaG] GhostVarG
+attribute [rocq_alias cryptis.examples.store.replicaG] GhostVarG
 
-#rocq_ignore cryptis.«replicaΣ» "Subsumed by BundledGFunctors typeclass synthesis"
+#rocq_ignore cryptis.examples.store.«replicaΣ» "Subsumed by BundledGFunctors typeclass synthesis"
 
 variable {GF : BundledGFunctors} {hlc : HasLC} [HeapLangGS hlc GF] [CryptisGS GF]
 variable {A : Type} [GhostVarG GF A]
@@ -28,11 +28,11 @@ variable {kI kR : Term} {N : Namespace} {s : String} {a a₀ a₁ a₂ a' : A} {
 local bi (IProp GF)
 
 /-- Half of the replica `s` of `a`, held by the client `kI` for the server `kR`. -/
-@[rocq_alias cryptis.replica]
+@[rocq_alias cryptis.examples.store.replica]
 def replica (kI kR : Term) (N : Namespace) (s : String) (a : A) : IProp GF :=
   termOwn (F := GhostVarF A) kI ((((N.@"client").@kR).@"replica").@s) (Frac.mk (1 : Qp).half ⟨a⟩)
 
-@[rocq_alias cryptis.replica_alloc]
+@[rocq_alias cryptis.examples.store.replica_alloc]
 theorem replica_alloc (a : A) (h : ↑((((N.@"client").@kR).@"replica").@s) ⊆ E) :
     termToken (GF := GF) kI E ==∗ replica kI kR N s a ∗ replica kI kR N s a ∗
       termToken kI (E \ ↑((((N.@"client").@kR).@"replica").@s)) := by
@@ -46,14 +46,14 @@ theorem replica_alloc (a : A) (h : ↑((((N.@"client").@kR).@"replica").@s) ⊆ 
   imodintro
   iframe
 
-@[rocq_alias cryptis.replica_agree]
+@[rocq_alias cryptis.examples.store.replica_agree]
 theorem replica_agree : replica (GF := GF) kI kR N s a₁ -∗ replica kI kR N s a₂ -∗ ⌜a₁ = a₂⌝ := by
   unfold replica
   iintro H1 H2
   icases termOwn_valid_2 $$ H1 H2 with %h
   exact pure_intro (DiscreteO.mk.inj (Frac.op_valid.mp h).2)
 
-@[rocq_alias cryptis.replica_update]
+@[rocq_alias cryptis.examples.store.replica_update]
 theorem replica_update (a : A) :
     replica (GF := GF) kI kR N s a₁ -∗ replica kI kR N s a₂ ==∗
       replica kI kR N s a ∗ replica kI kR N s a := by
@@ -65,11 +65,11 @@ theorem replica_update (a : A) :
   iframe
 
 /-- The client `kI` has never connected to the server `kR`. -/
-@[rocq_alias cryptis.never_connected]
+@[rocq_alias cryptis.examples.store.never_connected]
 abbrev neverConnected (kI kR : Term) (N : Namespace) : IProp GF :=
   termToken kR ↑((N.@"server").@kI)
 
-@[rocq_alias cryptis.first_connection]
+@[rocq_alias cryptis.examples.store.first_connection]
 theorem first_connection :
     neverConnected (GF := GF) kI kR N ==∗ □ ¬ neverConnected kI kR N := by
   iintro Htok
@@ -78,41 +78,41 @@ theorem first_connection :
   iapply termMeta_token LawfulSet.subset_refl $$ Htok Hm
 
 /-- The main replica of the client. -/
-@[rocq_alias cryptis.rep_main]
+@[rocq_alias cryptis.examples.store.rep_main]
 abbrev repMain (kI kR : Term) (N : Namespace) (a : A) : IProp GF :=
   replica kI kR N "main" a
 
 /-- The copy of the replica, whose other half the server keeps. -/
-@[rocq_alias cryptis.rep_copy']
+@[rocq_alias cryptis.examples.store.rep_copy']
 abbrev repCopy' (kI kR : Term) (N : Namespace) (a : A) : IProp GF :=
   replica kI kR N "copy" a
 
 /-- The client's view of the replica `a` with initial value `a₀`, when the server is in sync. -/
-@[rocq_alias cryptis.rep_sync]
+@[rocq_alias cryptis.examples.store.rep_sync]
 def repSync (kI kR : Term) (N : Namespace) (a₀ a : A) : IProp GF :=
   iprop(repMain kI kR N a ∗ repCopy' kI kR N a ∗
     (⌜a = a₀⌝ ∗ repCopy' kI kR N a₀ ∨ □ ¬ neverConnected kI kR N))
 
 /-- The client's view of the replica, after it updated its main replica from `a` to `a'`. -/
-@[rocq_alias cryptis.rep_update]
+@[rocq_alias cryptis.examples.store.rep_update]
 def repUpdate (kI kR : Term) (N : Namespace) (a₀ a a' : A) : IProp GF :=
   iprop(repMain kI kR N a' ∗ repCopy' kI kR N a ∗
     (⌜a = a₀⌝ ∗ repCopy' kI kR N a₀ ∨ □ ¬ neverConnected kI kR N))
 
 /-- The server's view of the replica `a` with initial value `a₀`. -/
-@[rocq_alias cryptis.rep_copy]
+@[rocq_alias cryptis.examples.store.rep_copy]
 def repCopy (kI kR : Term) (N : Namespace) (a₀ a : A) : IProp GF :=
   iprop(⌜a = a₀⌝ ∗ neverConnected kI kR N ∨
     repCopy' kI kR N a ∗ □ ¬ neverConnected kI kR N)
 
-@[rocq_alias cryptis.rep_main_sync]
+@[rocq_alias cryptis.examples.store.rep_main_sync]
 theorem repMain_sync :
     repMain (GF := GF) kI kR N a -∗ repSync kI kR N a₀ a' -∗ ⌜a = a'⌝ := by
   unfold repSync
   iintro H1 ⟨H2, -⟩
   iapply replica_agree $$ H1 H2
 
-@[rocq_alias cryptis.rep_main_alloc]
+@[rocq_alias cryptis.examples.store.rep_main_alloc]
 theorem repMain_alloc (a₀ : A) (h : ↑(((N.@"client").@kR).@"replica") ⊆ E) :
     termToken (GF := GF) kI E ==∗ repMain kI kR N a₀ ∗ repSync kI kR N a₀ a₀ ∗
       termToken kI (E \ ↑(((N.@"client").@kR).@"replica")) := by
@@ -141,7 +141,7 @@ theorem repMain_alloc (a₀ : A) (h : ↑(((N.@"client").@kR).@"replica") ⊆ E)
     exact ⟨⟨hp.1, fun hp' => hp.2 (nclose_subseteq _ _ p hp')⟩,
       fun hp' => hp.2 (nclose_subseteq _ _ p hp')⟩
 
-@[rocq_alias cryptis.rep_copy_alloc]
+@[rocq_alias cryptis.examples.store.rep_copy_alloc]
 theorem repCopy_alloc (a₀ : A) (h : ↑((N.@"server").@kI) ⊆ E) :
     termToken (GF := GF) kR E ==∗ repCopy kI kR N a₀ a₀ ∗
       termToken kR (E \ ↑((N.@"server").@kI)) := by
@@ -156,7 +156,7 @@ theorem repCopy_alloc (a₀ : A) (h : ↑((N.@"server").@kI) ⊆ E) :
     · iexact H1
   · iexact H2
 
-@[rocq_alias cryptis.rep_main_update]
+@[rocq_alias cryptis.examples.store.rep_main_update]
 theorem repMain_update (a' : A) :
     repMain (GF := GF) kI kR N a -∗ repSync kI kR N a₀ a ==∗
       repMain kI kR N a' ∗ repUpdate kI kR N a₀ a a' := by
@@ -166,7 +166,7 @@ theorem repMain_update (a' : A) :
   imodintro
   iframe H1 H2 Hs Hc
 
-@[rocq_alias cryptis.rep_copy_update]
+@[rocq_alias cryptis.examples.store.rep_copy_update]
 theorem repCopy_update :
     repCopy (GF := GF) kI kR N a₀ a₁ -∗ repUpdate kI kR N a₀ a₂ a' ==∗
       ⌜a₁ = a₂⌝ ∗ repCopy kI kR N a₀ a' ∗ repSync kI kR N a₀ a' := by
@@ -192,4 +192,4 @@ theorem repCopy_update :
     · iright; iframe Hs1 Hf1
     · iframe Hc1 Hs2; iright; iexact Hf1
 
-end Cryptis
+end CryptisExamples.Store

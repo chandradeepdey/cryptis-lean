@@ -3,7 +3,7 @@ module
 public import Mathlib.Data.List.Dedup
 public import Cryptis.Lib.Encode
 public import Cryptis.Lib.Ord
-public import Cryptis.Lib.TwpTactics
+public import Cryptis.Lib.WpLit
 public import Iris.HeapLang.PrimitiveLaws
 
 /-! HeapLang list functions and their specifications.
@@ -286,14 +286,14 @@ theorem twp_getList (l : List α) (n : Nat) (Ψ : Val → IProp GF) :
     Ψ (encode l[n]?) ⊢ WP hl(&getList &(encode l) #n) @ s; E [{ Ψ }] := by
   iintro H
   iinduction l generalizing %n H with
-  | nil => twp_rec; simp only [encode_nil, List.getElem?_nil, encode_none]; twp_pures; iexact H
+  | nil => wp_rec; simp only [encode_nil, List.getElem?_nil, encode_none]; wp_pures; iexact H
   | cons x l ih =>
-    twp_rec; simp only [encode_cons]; twp_pures
+    wp_rec; simp only [encode_cons]; wp_pures
     cases n with
-    | zero => simp; twp_pures; imodintro; iexact H
+    | zero => simp; wp_pures; imodintro; iexact H
     | succ n =>
       simp [Bool.beq_eq_decide_eq, show (n : Int) + 1 ≠ 0 by omega]
-      twp_pures
+      wp_pures
       rw [show (n : Int) + 1 - 1 = n by omega]
       iapply ih $$ H
 
@@ -305,12 +305,12 @@ theorem wp_getList (l : List α) (n : Nat) (Ψ : Val → IProp GF) :
 @[rocq_alias cryptis.twp_nil]
 theorem twp_nil (Ψ : Val → IProp GF) :
     Ψ (encode ([] : List α)) ⊢ WP hl(v([])) @ s; E [{ Ψ }] := by
-  simp only [encode_nil]; iintro H; twp_pures; iexact H
+  simp only [encode_nil]; iintro H; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_cons]
 theorem twp_cons (x : α) (xs : List α) (Ψ : Val → IProp GF) :
     Ψ (encode (x :: xs)) ⊢ WP hl(v(&(encode x)) :: v(&(encode xs))) @ s; E [{ Ψ }] := by
-  simp only [encode_cons]; iintro H; unfold cons; twp_pures; iexact H
+  simp only [encode_cons]; iintro H; unfold cons; wp_pures; iexact H
 
 @[rocq_alias cryptis.wp_nil]
 theorem wp_nil (Ψ : Val → IProp GF) :
@@ -329,18 +329,18 @@ theorem twp_eqList [DecidableEq α] (f : Val) (l₁ l₂ : List α) (Φ : Val �
     Φ hl_val(#(decide (l₁ = l₂))) ⊢
       WP hl(&eqList &f &(encode l₁) &(encode l₂)) @ s; E [{ Φ }] := by
   induction l₁ generalizing l₂ Φ with
-  | nil => cases l₂ <;> iintro H <;> twp_rec <;> simp <;> twp_pures <;> iexact H
+  | nil => cases l₂ <;> iintro H <;> wp_rec <;> simp <;> wp_pures <;> iexact H
   | cons x₁ l₁ ih =>
     cases l₂ with
-    | nil => iintro H; twp_rec; simp; twp_pures; iexact H
+    | nil => iintro H; wp_rec; simp; wp_pures; iexact H
     | cons x₂ l₂ =>
-      iintro H; twp_rec; simp only [encode_cons]; twp_pures
-      twp_apply hf x₁ List.mem_cons_self x₂
+      iintro H; wp_rec; simp only [encode_cons]; wp_pures
+      wp_apply hf x₁ List.mem_cons_self x₂
       by_cases h : x₁ = x₂
-      · subst h; simp only [decide_true]; twp_pures
+      · subst h; simp only [decide_true]; wp_pures
         simp only [List.cons.injEq, true_and]
         iapply ih _ _ (fun x hx => hf x (List.mem_cons_of_mem _ hx)) $$ H
-      · simp [h]; twp_pures; iexact H
+      · simp [h]; wp_pures; iexact H
 
 @[rocq_alias cryptis.wp_scan_list]
 theorem wp_scanList (φ : α → IProp GF) (ψ : Val → IProp GF) (f : Val) (l : List α) :
@@ -388,11 +388,11 @@ theorem twp_findList (f : α → Bool) (fimpl : Val) (l : List α)
   iintro %Φ - HΦ
   iinduction l generalizing %Φ HΦ with
   | nil =>
-    twp_rec; simp only [encode_nil, List.find?_nil, encode_none]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.find?_nil, encode_none]; wp_pures; iapply HΦ $$ [//]
   | cons x l ih =>
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply hf x $$ [//] with -
-    cases h : f x <;> simp [h] <;> twp_pures
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply hf x $$ [//] with -
+    cases h : f x <;> simp [h] <;> wp_pures
     · iapply ih $$ HΦ
     · iapply HΦ $$ [//]
 
@@ -433,11 +433,11 @@ theorem wp_filterList (f : α → Bool) (fimpl : Val) (l : List α)
 theorem twp_appendLists (l₁ l₂ : List α) (Ψ : Val → IProp GF) :
     Ψ (encode (l₁ ++ l₂)) ⊢ WP hl(&appendLists &(encode l₁) &(encode l₂)) @ s; E [{ Ψ }] := by
   induction l₁ generalizing Ψ with
-  | nil => iintro H; twp_rec; simp only [encode_nil, List.nil_append]; twp_pures; iexact H
+  | nil => iintro H; wp_rec; simp only [encode_nil, List.nil_append]; wp_pures; iexact H
   | cons x l₁ ih =>
-    iintro H; twp_rec; simp only [List.cons_append, encode_cons]; twp_pures
-    twp_apply ih
-    twp_pures
+    iintro H; wp_rec; simp only [List.cons_append, encode_cons]; wp_pures
+    wp_apply ih
+    wp_pures
     imodintro
     iexact H
 
@@ -448,13 +448,13 @@ theorem twp_mapList (f : α → β) (fimpl : Val) (xs : List α)
   induction xs with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil, List.map_nil]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.map_nil]; wp_pures; iapply HΦ $$ [//]
   | cons x xs ih =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply ih (fun y hy => hf y (List.mem_cons_of_mem _ hy)) $$ [//] with -
-    twp_apply hf x List.mem_cons_self $$ [//] with -
-    twp_pures
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply ih (fun y hy => hf y (List.mem_cons_of_mem _ hy)) $$ [//] with -
+    wp_apply hf x List.mem_cons_self $$ [//] with -
+    wp_pures
     simp only [List.map_cons, encode_cons]
     iapply HΦ $$ [//]
 
@@ -467,12 +467,12 @@ theorem twp_foldrList (f : β → α → α) (fimpl : Val) (l : List β) (x : α
   induction l with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil, List.foldr_nil]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.foldr_nil]; wp_pures; iapply HΦ $$ [//]
   | cons b l ih =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply ih $$ [//] with -
-    twp_apply hf $$ [//] with -
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply ih $$ [//] with -
+    wp_apply hf $$ [//] with -
     simp only [List.foldr_cons]
     iapply HΦ $$ [//]
 
@@ -483,15 +483,15 @@ theorem twp_memList [DecidableEq α] (eqImpl : Val) (v : α) (l : List α)
     [{ True }] hl(&memList &eqImpl &(encode v) &(encode l)) @ s; E
       [{ RET hl_val(#(decide (v ∈ l))); True }] := by
   iintro %Φ - HΦ
-  twp_lam; twp_pures
+  wp_lam; wp_pures
   have hf (x : α) : [{ True }] hl(v(λ m, v(&eqImpl) v(&(encode v)) m) &(encode x)) @ s; E
       [{ RET hl_val(#(decide (v = x))); True }] := by
-    iintro %Ψ - HΨ; twp_pures; twp_apply heq $$ [//] HΨ
-  twp_apply twp_findList (fun x => decide (v = x)) _ l hf $$ [//] with -
+    iintro %Ψ - HΨ; wp_pures; wp_apply heq $$ [//] HΨ
+  wp_apply twp_findList (fun x => decide (v = x)) _ l hf $$ [//] with -
   rw [List.decide_mem_eq_isSome_find?]
   cases List.find? (fun x => decide (v = x)) l <;>
     simp only [encode_none, encode_some, Option.isSome_none, Option.isSome_some] <;>
-    twp_pures <;> iapply HΦ $$ [//]
+    wp_pures <;> iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_mem_list]
 theorem wp_memList [DecidableEq α] (eqImpl : Val) (v : α) (l : List α)
@@ -519,16 +519,16 @@ theorem twp_remList [DecidableEq α] (eqImpl : Val) (v : α) (l : List α)
   induction l with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil, List.erase_nil]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.erase_nil]; wp_pures; iapply HΦ $$ [//]
   | cons x l ih =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply heq $$ [//] with -
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply heq $$ [//] with -
     by_cases h : x = v
-    · subst h; simp; twp_pures; iapply HΦ $$ [//]
-    · simp [h]; twp_pures
-      twp_apply ih $$ [//] with -
-      twp_pures
+    · subst h; simp; wp_pures; iapply HΦ $$ [//]
+    · simp [h]; wp_pures
+      wp_apply ih $$ [//] with -
+      wp_pures
       iapply HΦ $$ [//]
 
 @[rocq_alias cryptis.wp_rem_list]
@@ -593,25 +593,25 @@ theorem twp_insertSorted (f : Val) (x : α) (l : List α) (hl : l.Pairwise (le �
   induction l with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil]; twp_pures
+    wp_rec; simp only [encode_nil]; wp_pures
     rw [← encode_nil (α := α), ← encode_cons]
     iapply HΦ $$ %([x]); imodintro; isplit <;> ipureintro <;> simp
   | cons y l ih =>
     iintro %Φ - HΦ
     obtain ⟨hy, hl⟩ := List.pairwise_cons.1 hl
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply hf $$ [//] with -
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply hf $$ [//] with -
     cases hxy : le x y
-    · twp_pures
-      twp_apply ih hl $$ [//] with %l' ⟨%hs, %hp⟩
-      twp_pures
+    · wp_pures
+      wp_apply ih hl $$ [//] with %l' ⟨%hs, %hp⟩
+      wp_pures
       rw [← encode_cons]; iapply HΦ $$ %(y :: l'); imodintro; isplit <;> ipureintro
       · refine List.pairwise_cons.2 ⟨fun z hz => ?_, hs⟩
         rcases List.mem_cons.1 (hp.mem_iff.1 hz) with rfl | hz
         · simpa [hxy] using total z y
         · exact hy z hz
       · exact (hp.cons y).trans (.swap x y l)
-    · twp_pures
+    · wp_pures
       rw [← encode_cons, ← encode_cons]
       iapply HΦ $$ %(x :: y :: l); imodintro; isplit <;> ipureintro
       · refine List.pairwise_cons.2 ⟨fun z hz => ?_, List.pairwise_cons.2 ⟨hy, hl⟩⟩
@@ -630,12 +630,12 @@ theorem twp_insertionSort (antisymm : ∀ a b, le a b → le b a → a = b) (f :
   induction l with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil, List.mergeSort_nil]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.mergeSort_nil]; wp_pures; iapply HΦ $$ [//]
   | cons y l ih =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply ih $$ [//] with -
-    twp_apply twp_insertSorted le trans total f y _ (List.pairwise_mergeSort trans total l) hf
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply ih $$ [//] with -
+    wp_apply twp_insertSorted le trans total f y _ (List.pairwise_mergeSort trans total l) hf
       $$ [//] with %l' ⟨%hs, %hp⟩
     rw [List.Perm.eq_of_pairwise (fun a b _ _ => antisymm a b)
       (List.pairwise_mergeSort trans total _) hs
@@ -656,23 +656,23 @@ theorem twp_leqList [Ord α] [Std.LawfulEqOrd α] [DecidableEq α] (feq fle : Va
   induction l₁ generalizing l₂ with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil]; twp_pures
+    wp_rec; simp only [encode_nil]; wp_pures
     cases l₂ <;> simp <;> iapply HΦ $$ [//]
   | cons x₁ l₁ ih =>
     iintro %Φ - HΦ
     cases l₂ with
     | nil =>
-      twp_rec; simp only [encode_nil, encode_cons]; twp_pures
+      wp_rec; simp only [encode_nil, encode_cons]; wp_pures
       simp
       iapply HΦ $$ [//]
     | cons x₂ l₂ =>
-      twp_rec; simp only [encode_cons]; twp_pures
-      twp_apply hfeq $$ [//] with -
+      wp_rec; simp only [encode_cons]; wp_pures
+      wp_apply hfeq $$ [//] with -
       rw [List.isLE_compare_cons_cons]
       by_cases h : x₁ = x₂ <;> simp only [h, decide_true, decide_false, ite_true, ite_false] <;>
-        twp_pures
-      · twp_apply ih _ (fun x hx => hfle x (List.mem_cons_of_mem _ hx)) $$ [//] HΦ
-      · twp_apply hfle x₁ List.mem_cons_self $$ [//] HΦ
+        wp_pures
+      · wp_apply ih _ (fun x hx => hfle x (List.mem_cons_of_mem _ hx)) $$ [//] HΦ
+      · wp_apply hfle x₁ List.mem_cons_self $$ [//] HΦ
 
 @[rocq_alias cryptis.twp_replicate_list]
 theorem twp_replicateList (n : Int) (x : α) (Ψ : Val → IProp GF) :
@@ -685,19 +685,19 @@ theorem twp_replicateList (n : Int) (x : α) (Ψ : Val → IProp GF) :
     | zero =>
       intro n Ψ hn
       iintro HΨ
-      twp_rec; twp_pures
+      wp_rec; wp_pures
       have hle : decide (n ≤ 0) = true := decide_eq_true (by omega)
-      simp only [hle]; twp_pures
+      simp only [hle]; wp_pures
       simp only [List.replicate_zero, encode_nil] at *
       iexact HΨ
     | succ k ih =>
       intro n Ψ hn
       iintro HΨ
-      twp_rec; twp_pures
+      wp_rec; wp_pures
       have hle : decide (n ≤ 0) = false := decide_eq_false (by omega)
-      simp only [hle]; twp_pures
-      twp_apply (ih (n - 1) _ (by omega))
-      twp_pures
+      simp only [hle]; wp_pures
+      wp_apply (ih (n - 1) _ (by omega))
+      wp_pures
       simp only [List.replicate_succ, encode_cons]
       iexact HΨ
   exact hk n.toNat n Ψ rfl
@@ -711,17 +711,17 @@ theorem twp_removeDupsList [DecidableEq α] (eqImpl : Val) (l : List α)
   induction l with
   | nil =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_nil, List.dedup_nil]; twp_pures; iapply HΦ $$ [//]
+    wp_rec; simp only [encode_nil, List.dedup_nil]; wp_pures; iapply HΦ $$ [//]
   | cons x l ih =>
     iintro %Φ - HΦ
-    twp_rec; simp only [encode_cons]; twp_pures
-    twp_apply ih $$ [//] with -
-    twp_pures
-    twp_apply twp_memList eqImpl x l heq $$ [//] with -
+    wp_rec; simp only [encode_cons]; wp_pures
+    wp_apply ih $$ [//] with -
+    wp_pures
+    wp_apply twp_memList eqImpl x l heq $$ [//] with -
     by_cases h : x ∈ l
-    · simp only [h, decide_true]; twp_pures
+    · simp only [h, decide_true]; wp_pures
       rw [List.dedup_cons_of_mem h]; iapply HΦ $$ [//]
-    · simp only [h, decide_false]; twp_pures
+    · simp only [h, decide_false]; wp_pures
       rw [List.dedup_cons_of_notMem h, encode_cons]; iapply HΦ $$ [//]
 
 end Cryptis

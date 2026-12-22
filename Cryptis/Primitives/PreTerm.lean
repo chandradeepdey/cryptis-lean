@@ -235,11 +235,11 @@ private theorem val_int_beq (a b : Int) :
 
 local macro "tag_pures" : tactic =>
   `(tactic| (
-    twp_pures
+    wp_pures
     repeat (
       simp only [val_int_beq, beq_self_eq_true]
       norm_num
-      twp_pures)))
+      wp_pures)))
 
 section ComparisonProofs
 
@@ -249,20 +249,20 @@ private theorem twp_cmpLit_int (n₁ n₂ : Int) (Ψ : Val → IProp GF) :
   · have hcmp : compare n₁ n₂ = .lt := compare_lt_iff_lt.mpr hlt
     have hne : (Val.lit (.int n₁) == Val.lit (.int n₂)) = false := by simp; omega
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [hne]; twp_pures
-    simp only [decide_eq_true hlt]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    simp only [hne]; wp_pures
+    simp only [decide_eq_true hlt]; wp_pures; iexact H
   · have hcmp : compare n₁ n₁ = .eq := Std.ReflCmp.compare_self
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    simp only [beq_self_eq_true]; wp_pures; iexact H
   · have hcmp : compare n₁ n₂ = .gt := compare_gt_iff_gt.mpr hgt
     have hne : (Val.lit (.int n₁) == Val.lit (.int n₂)) = false := by simp; omega
     have hnot : ¬ (n₁ < n₂) := by omega
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [hne]; twp_pures
-    simp only [decide_eq_false hnot]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    simp only [hne]; wp_pures
+    simp only [decide_eq_false hnot]; wp_pures; iexact H
 
 private theorem twp_cmpLit_loc (l₁ l₂ : Loc) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(cmpInt (compare l₁ l₂))) ⊢ WP hl(&cmpLit #l₁ #l₂) @ s; E [{ Ψ }] := by
@@ -273,29 +273,29 @@ private theorem twp_cmpLit_loc (l₁ l₂ : Loc) (Ψ : Val → IProp GF) :
     have hne : (Val.lit (.loc ⟨z₁⟩) == Val.lit (.loc ⟨z₂⟩)) = false := by
       simp [beq_eq_false_iff_ne]; omega
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [hne]; twp_pures
+    iintro H; wp_rec; wp_pures
+    simp only [hne]; wp_pures
     rw [show decide (Loc.mk z₁ < Loc.mk z₂) = true from decide_eq_true hlt]
-    twp_pures; iexact H
+    wp_pures; iexact H
   · have hcmp : compare (Loc.mk z₁) (Loc.mk z₁) = .eq := Std.ReflCmp.compare_self
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [beq_self_eq_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    simp only [beq_self_eq_true]; wp_pures; iexact H
   · have hcmp : compare (Loc.mk z₁) (Loc.mk z₂) = .gt := compare_gt_iff_gt.mpr hgt
     have hne : (Val.lit (.loc ⟨z₁⟩) == Val.lit (.loc ⟨z₂⟩)) = false := by
       simp [beq_eq_false_iff_ne]; omega
     have hnot : ¬ (Loc.mk z₁ < Loc.mk z₂) := by
       show ¬ (z₁ < z₂); omega
     rw [hcmp]; simp only [cmpInt]
-    iintro H; twp_rec; twp_pures
-    simp only [hne]; twp_pures
+    iintro H; wp_rec; wp_pures
+    simp only [hne]; wp_pures
     rw [show decide (Loc.mk z₁ < Loc.mk z₂) = false from decide_eq_false hnot]
-    twp_pures; iexact H
+    wp_pures; iexact H
 
 private theorem twp_cmpLit_unit (Ψ : Val → IProp GF) :
     Ψ hl_val(#(cmpInt .eq)) ⊢ WP hl(&cmpLit #() #()) @ s; E [{ Ψ }] := by
   simp only [cmpInt]
-  iintro H; twp_rec; twp_pures; simp only [beq_self_eq_true]; twp_pures; iexact H
+  iintro H; wp_rec; wp_pures; simp only [beq_self_eq_true]; wp_pures; iexact H
 
 private theorem twp_cmpOp0 (o₁ o₂ : TermOp0) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(cmpInt (compare o₁ o₂))) ⊢
@@ -328,11 +328,11 @@ private theorem twp_cmpOp0 (o₁ o₂ : TermOp0) (Ψ : Val → IProp GF) :
   rw [hcmp]
   cases o₁ <;> cases o₂ <;>
     (dsimp only [encode];
-     iintro H; twp_rec; tag_pures;
+     iintro H; wp_rec; tag_pures;
      first
-     | (twp_apply twp_cmpLit_int; iexact H)
-     | (twp_apply twp_cmpLit_loc; iexact H)
-     | (twp_apply twp_cmpLit_unit; iexact H))
+     | (wp_apply twp_cmpLit_int; iexact H)
+     | (wp_apply twp_cmpLit_loc; iexact H)
+     | (wp_apply twp_cmpLit_unit; iexact H))
 
 private theorem twp_cmpOp1 (o₁ o₂ : TermOp1) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(cmpInt (compare o₁ o₂))) ⊢
@@ -347,9 +347,9 @@ private theorem twp_cmpOp1 (o₁ o₂ : TermOp1) (Ψ : Val → IProp GF) :
   rw [hcmp]
   cases o₁ <;> cases o₂ <;>
     (dsimp only [encode];
-     iintro H; twp_rec; tag_pures;
+     iintro H; wp_rec; tag_pures;
      first
-     | (twp_apply twp_cmpLit_int; iexact H)
+     | (wp_apply twp_cmpLit_int; iexact H)
      | (simp only [cmpInt]; iexact H))
 
 private theorem twp_cmpOp2 (o₁ o₂ : TermOp2) (Ψ : Val → IProp GF) :
@@ -359,8 +359,8 @@ private theorem twp_cmpOp2 (o₁ o₂ : TermOp2) (Ψ : Val → IProp GF) :
     cases o₁ <;> cases o₂ <;> rfl
   rw [hcmp]
   dsimp only [encode]
-  iintro H; twp_rec; tag_pures
-  twp_apply twp_cmpLit_int; iexact H
+  iintro H; wp_rec; tag_pures
+  wp_apply twp_cmpLit_int; iexact H
 
 @[rocq_alias cryptis.twp_cmp_term]
 theorem twp_cmpTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
@@ -371,22 +371,22 @@ theorem twp_cmpTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
     cases y with
     | op0 o₂ =>
       rw [show compare (PreTerm.op0 o₁) (PreTerm.op0 o₂) = compare o₁ o₂ from rfl, encode_op0, encode_op0]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpOp0; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpOp0; iexact H
     | op1 o₂ t₂ =>
       rw [encode_op0, encode_op1, show compare (PreTerm.op0 o₁) (PreTerm.op1 o₂ t₂) = compare (0 : Int) 1 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
     | op2 o₂ a₂ b₂ =>
       rw [encode_op0, encode_op2, show compare (PreTerm.op0 o₁) (PreTerm.op2 o₂ a₂ b₂) = compare (0 : Int) 2 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
   | op1 o₁ t₁ ih =>
     cases y with
     | op0 o₂ =>
       rw [encode_op1, encode_op0, show compare (PreTerm.op1 o₁ t₁) (PreTerm.op0 o₂) = compare (1 : Int) 0 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
     | op1 o₂ t₂ =>
       have hcmp : compare (PreTerm.op1 o₁ t₁) (PreTerm.op1 o₂ t₂) =
           (compare o₁ o₂).then (compare t₁ t₂) := rfl
@@ -394,31 +394,31 @@ theorem twp_cmpTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
       cases hc : compare o₁ o₂ with
       | lt =>
         simp only [Ordering.then, cmpInt]
-        iintro H; twp_rec; tag_pures
-        twp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
+        iintro H; wp_rec; tag_pures
+        wp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
       | eq =>
         simp only [Ordering.then]
-        iintro H; twp_rec; tag_pures
-        twp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures
-        twp_apply ih; dsimp only [cmpInt]; iexact H
+        iintro H; wp_rec; tag_pures
+        wp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures
+        wp_apply ih; dsimp only [cmpInt]; iexact H
       | gt =>
         simp only [Ordering.then, cmpInt]
-        iintro H; twp_rec; tag_pures
-        twp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
+        iintro H; wp_rec; tag_pures
+        wp_apply twp_cmpOp1; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
     | op2 o₂ a₂ b₂ =>
       rw [encode_op1, encode_op2, show compare (PreTerm.op1 o₁ t₁) (PreTerm.op2 o₂ a₂ b₂) = compare (1 : Int) 2 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
   | op2 o₁ a₁ b₁ iha ihb =>
     cases y with
     | op0 o₂ =>
       rw [encode_op2, encode_op0, show compare (PreTerm.op2 o₁ a₁ b₁) (PreTerm.op0 o₂) = compare (2 : Int) 0 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
     | op1 o₂ t₂ =>
       rw [encode_op2, encode_op1, show compare (PreTerm.op2 o₁ a₁ b₁) (PreTerm.op1 o₂ t₂) = compare (2 : Int) 1 from rfl]
-      iintro H; twp_rec; tag_pures
-      twp_apply twp_cmpLit_int; iexact H
+      iintro H; wp_rec; tag_pures
+      wp_apply twp_cmpLit_int; iexact H
     | op2 o₂ a₂ b₂ =>
       have hcmp : compare (PreTerm.op2 o₁ a₁ b₁) (PreTerm.op2 o₂ a₂ b₂) =
           (compare o₁ o₂).then ((compare a₁ a₂).then (compare b₁ b₂)) := rfl
@@ -426,30 +426,30 @@ theorem twp_cmpTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
       cases hc : compare o₁ o₂ with
       | lt =>
         simp only [Ordering.then, cmpInt]
-        iintro H; twp_rec; tag_pures
-        twp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
+        iintro H; wp_rec; tag_pures
+        wp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
       | eq =>
         simp only [Ordering.then]
         cases hca : compare a₁ a₂ with
         | lt =>
           simp only [cmpInt]
-          iintro H; twp_rec; tag_pures
-          twp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
-          twp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures; iexact H
+          iintro H; wp_rec; tag_pures
+          wp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
+          wp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures; iexact H
         | eq =>
-          iintro H; twp_rec; tag_pures
-          twp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
-          twp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures
-          twp_apply ihb; dsimp only [cmpInt]; iexact H
+          iintro H; wp_rec; tag_pures
+          wp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
+          wp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures
+          wp_apply ihb; dsimp only [cmpInt]; iexact H
         | gt =>
           simp only [cmpInt]
-          iintro H; twp_rec; tag_pures
-          twp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
-          twp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures; iexact H
+          iintro H; wp_rec; tag_pures
+          wp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures
+          wp_apply iha; rw [hca]; simp only [cmpInt]; tag_pures; iexact H
       | gt =>
         simp only [Ordering.then, cmpInt]
-        iintro H; twp_rec; tag_pures
-        twp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
+        iintro H; wp_rec; tag_pures
+        wp_apply twp_cmpOp2; rw [hc]; simp only [cmpInt]; tag_pures; iexact H
 
 @[rocq_alias cryptis.twp_eq_pre_term]
 theorem twp_eqPreTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
@@ -465,8 +465,8 @@ theorem twp_eqPreTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
     | gt =>
       have hne : x ≠ y := fun h => by subst h; simp [Std.ReflCmp.compare_self] at hc
       simp [cmpInt, hne]
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_cmpTerm; twp_pures
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_cmpTerm; wp_pures
   rw [heq]; iexact H
 
 @[rocq_alias cryptis.twp_leq_pre_term]
@@ -474,8 +474,8 @@ theorem twp_leqPreTerm (x y : PreTerm) (Ψ : Val → IProp GF) :
     Ψ hl_val(#((compare x y).isLE)) ⊢ WP hl(&leqTerm &(encode x) &(encode y)) @ s; E [{ Ψ }] := by
   have hle : (Val.lit (.int (cmpInt (compare x y))) == Val.lit (.int 1)) = !(compare x y).isLE := by
     cases compare x y <;> rfl
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_cmpTerm; twp_pures
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_cmpTerm; wp_pures
   rw [hle]; simp only [Bool.not_not]; iexact H
 
 end ComparisonProofs
@@ -484,43 +484,43 @@ section AlgebraProofs
 
 private theorem twp_eqFrac (f g : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(decide (f = g))) ⊢ WP hl(&eqFrac &(encode f) &(encode g)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_fracEq eqTerm twp_eqPreTerm
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_fracEq eqTerm twp_eqPreTerm
   iexact H
 
 private theorem twp_addFrac (f g : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (f + g)) ⊢ WP hl(&addFrac &(encode f) &(encode g)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_fracAdd eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_fracAdd eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
   iexact H
 
 private theorem twp_mulFrac (f g : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (f * g)) ⊢ WP hl(&mulFrac &(encode f) &(encode g)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_fracMul eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_fracMul eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
   iexact H
 
 private theorem twp_invFrac (f : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode f⁻¹) ⊢ WP hl(&invFrac &(encode f)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec
-  twp_apply twp_fracInv eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
+  iintro H; wp_rec
+  wp_apply twp_fracInv eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm
   iexact H
 
 private theorem twp_isOneFrac (f : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(decide (f = 1))) ⊢ WP hl(&isOneFrac &(encode f)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec
+  iintro H; wp_rec
   rw [← encode_frac_one (T := PreTerm)]
-  twp_apply twp_fracEq eqTerm twp_eqPreTerm
+  wp_apply twp_fracEq eqTerm twp_eqPreTerm
   iexact H
 
 private theorem twp_hlMk1 (o : TermOp1) (t : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.op1 o t)) ⊢ WP hl(&(hlMk1 o) &(encode t)) @ s; E [{ Ψ }] := by
-  rw [encode_op1]; iintro H; twp_rec; twp_pures; iexact H
+  rw [encode_op1]; iintro H; wp_rec; wp_pures; iexact H
 
 private theorem twp_hlMk2 (o : TermOp2) (t₁ t₂ : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.op2 o t₁ t₂)) ⊢
       WP hl(&(hlMk2 o) &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
-  rw [encode_op2]; iintro H; twp_rec; twp_pures; iexact H
+  rw [encode_op2]; iintro H; wp_rec; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_hl_to_frac]
 theorem twp_hlToFrac (pt : PreTerm) (Ψ : Val → IProp GF) :
@@ -530,85 +530,85 @@ theorem twp_hlToFrac (pt : PreTerm) (Ψ : Val → IProp GF) :
     cases o with
     | zero =>
       simp only [PreTerm.toFrac]; rw [encode_op0, show encode TermOp0.zero = hl_val((#Tag.zero, #())) from rfl]
-      iintro H; twp_rec; tag_pures; rw [← encode_frac_zero (T := PreTerm)]; iexact H
+      iintro H; wp_rec; tag_pures; rw [← encode_frac_zero (T := PreTerm)]; iexact H
     | one =>
       simp only [PreTerm.toFrac]; rw [encode_op0, show encode TermOp0.one = hl_val((#Tag.one, #())) from rfl]
-      iintro H; twp_rec; tag_pures; rw [← encode_frac_one (T := PreTerm)]; iexact H
+      iintro H; wp_rec; tag_pures; rw [← encode_frac_one (T := PreTerm)]; iexact H
     | int n =>
       simp only [PreTerm.toFrac]; rw [encode_op0, show encode (TermOp0.int n) = hl_val((#Tag.int, #n)) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op0, (#Tag.int, #n))) = encode (PreTerm.op0 (.int n)) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | nonce a =>
       simp only [PreTerm.toFrac]; rw [encode_op0, show encode (TermOp0.nonce a) = hl_val((#Tag.nonce, #a.loc)) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op0, (#Tag.nonce, #a.loc))) = encode (PreTerm.op0 (.nonce a)) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | gone =>
       simp only [PreTerm.toFrac]; rw [encode_op0, show encode TermOp0.gone = hl_val((#Tag.gone, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op0, (#Tag.gone, #()))) = encode (PreTerm.op0 .gone) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
   | op1 o t ih =>
     cases o with
     | opp =>
       simp only [PreTerm.toFrac]; rw [encode_op1, show encode TermOp1.opp = hl_val((#Tag.opp, #())) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih; twp_apply twp_fracOpp; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih; wp_apply twp_fracOpp; iexact H
     | inv =>
       simp only [PreTerm.toFrac]; rw [encode_op1, show encode TermOp1.inv = hl_val((#Tag.inv, #())) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih; twp_apply twp_invFrac; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih; wp_apply twp_invFrac; iexact H
     | key kt =>
       simp only [PreTerm.toFrac]; rw [encode_op1, show encode (TermOp1.key kt) = hl_val((#Tag.key, &(encode kt))) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op1, ((#Tag.key, &(encode kt)), &(encode t)))) = encode (PreTerm.op1 (.key kt) t) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | hash =>
       simp only [PreTerm.toFrac]; rw [encode_op1, show encode TermOp1.hash = hl_val((#Tag.hash, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op1, ((#Tag.hash, #()), &(encode t)))) = encode (PreTerm.op1 .hash t) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | ginv =>
       simp only [PreTerm.toFrac]; rw [encode_op1, show encode TermOp1.ginv = hl_val((#Tag.ginv, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op1, ((#Tag.ginv, #()), &(encode t)))) = encode (PreTerm.op1 .ginv t) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
   | op2 o t₁ t₂ ih₁ ih₂ =>
     cases o with
     | add =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.add = hl_val(#Tag.add) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih₂; twp_pures; twp_apply ih₁; twp_apply twp_addFrac; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih₂; wp_pures; wp_apply ih₁; wp_apply twp_addFrac; iexact H
     | mul =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.mul = hl_val(#Tag.mul) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih₂; twp_pures; twp_apply ih₁; twp_apply twp_mulFrac; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih₂; wp_pures; wp_apply ih₁; wp_apply twp_mulFrac; iexact H
     | pair =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.pair = hl_val(#Tag.pair) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op2, ((#Tag.pair, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .pair t₁ t₂) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | sealed =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.sealed = hl_val(#Tag.sealed) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op2, ((#Tag.sealed, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .sealed t₁ t₂) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | gmul =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.gmul = hl_val(#Tag.gmul) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op2, ((#Tag.gmul, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .gmul t₁ t₂) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
     | exp =>
       simp only [PreTerm.toFrac]; rw [encode_op2, show encode TermOp2.exp = hl_val(#Tag.exp) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [show hl_val((#Tag.op2, ((#Tag.exp, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .exp t₁ t₂) from rfl]
-      twp_apply twp_fracVar; iexact H
+      wp_apply twp_fracVar; iexact H
 
 private theorem twp_hlDhAdd (m₁ m₂ : Vec PreTerm PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (m₁ + m₂)) ⊢ WP hl(&hlDhAdd &(encode m₁) &(encode m₂)) @ s; E [{ Ψ }] := by
   have hadd : m₁ + m₂ = Finsupp.zipWith (· + ·) (add_zero 0) m₁ m₂ := by
     ext k; simp [Finsupp.zipWith_apply]
   rw [hadd]
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   rw [← encode_frac_zero (T := PreTerm)]
-  twp_apply twp_ffunMerge eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm eqFrac twp_eqFrac
+  wp_apply twp_ffunMerge eqTerm leqTerm twp_eqPreTerm twp_leqPreTerm eqFrac twp_eqFrac
     (· + ·) (add_zero 0) addFrac twp_addFrac
   iexact H
 
@@ -617,9 +617,9 @@ private theorem twp_hlDhOpp (m : Vec PreTerm PreTerm) (Ψ : Val → IProp GF) :
   have hneg : -m = m.mapRange (- ·) neg_zero := by
     ext k; simp [Finsupp.mapRange_apply]
   rw [hneg]
-  iintro H; twp_rec
+  iintro H; wp_rec
   rw [← encode_frac_zero (T := PreTerm)]
-  twp_apply twp_ffunMap eqFrac twp_eqFrac (- ·) neg_zero fracOpp twp_fracOpp
+  wp_apply twp_ffunMap eqFrac twp_eqFrac (- ·) neg_zero fracOpp twp_fracOpp
   iexact H
 
 private theorem twp_hlDhScale (r : Frac PreTerm) (m : Vec PreTerm PreTerm) (Ψ : Val → IProp GF) :
@@ -628,12 +628,12 @@ private theorem twp_hlDhScale (r : Frac PreTerm) (m : Vec PreTerm PreTerm) (Ψ :
   have hsmul : SMul.smul r m = m.mapRange (· * r) (zero_mul r) := by
     ext k
     change (r • m) k = (m.mapRange (· * r) (zero_mul r)) k
-    simp [Finsupp.smul_apply, Finsupp.mapRange_apply, mul_comm]
+    simp [smul_apply, Finsupp.mapRange_apply, mul_comm]
   rw [hsmul]
-  iintro H; twp_rec; twp_pures
+  iintro H; wp_rec; wp_pures
   rw [← encode_frac_zero (T := PreTerm)]
-  twp_apply twp_ffunMap eqFrac twp_eqFrac (· * r) (zero_mul r) _ (fun f Φ => by
-    iintro HΦ; twp_pures; twp_apply twp_mulFrac; iexact HΦ)
+  wp_apply twp_ffunMap eqFrac twp_eqFrac (· * r) (zero_mul r) _ (fun f Φ => by
+    iintro HΦ; wp_pures; wp_apply twp_mulFrac; iexact HΦ)
   iexact H
 
 @[rocq_alias cryptis.twp_hl_to_vec]
@@ -644,92 +644,92 @@ theorem twp_hlToVec (pt : PreTerm) (Ψ : Val → IProp GF) :
     cases o with
     | gone =>
       simp only [PreTerm.toVec]; rw [encode_op0, show encode TermOp0.gone = hl_val((#Tag.gone, #())) from rfl]
-      iintro H; twp_rec; tag_pures; rw [← ffunEmpty_eq (T := PreTerm) (S := Frac PreTerm)]; iexact H
+      iintro H; wp_rec; tag_pures; rw [← ffunEmpty_eq (T := PreTerm) (S := Frac PreTerm)]; iexact H
     | int n =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op0, show encode (TermOp0.int n) = hl_val((#Tag.int, #n)) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op0, (#Tag.int, #n))) = encode (PreTerm.op0 (.int n)) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | nonce a =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op0, show encode (TermOp0.nonce a) = hl_val((#Tag.nonce, #a.loc)) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op0, (#Tag.nonce, #a.loc))) = encode (PreTerm.op0 (.nonce a)) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | zero =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op0, show encode TermOp0.zero = hl_val((#Tag.zero, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op0, (#Tag.zero, #()))) = encode (PreTerm.op0 .zero) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | one =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op0, show encode TermOp0.one = hl_val((#Tag.one, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op0, (#Tag.one, #()))) = encode (PreTerm.op0 .one) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
   | op1 o t ih =>
     cases o with
     | ginv =>
       simp only [PreTerm.toVec]; rw [encode_op1, show encode TermOp1.ginv = hl_val((#Tag.ginv, #())) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih; twp_apply twp_hlDhOpp; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih; wp_apply twp_hlDhOpp; iexact H
     | key kt =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op1, show encode (TermOp1.key kt) = hl_val((#Tag.key, &(encode kt))) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op1, ((#Tag.key, &(encode kt)), &(encode t)))) = encode (PreTerm.op1 (.key kt) t) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | hash =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op1, show encode TermOp1.hash = hl_val((#Tag.hash, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op1, ((#Tag.hash, #()), &(encode t)))) = encode (PreTerm.op1 .hash t) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | opp =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op1, show encode TermOp1.opp = hl_val((#Tag.opp, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op1, ((#Tag.opp, #()), &(encode t)))) = encode (PreTerm.op1 .opp t) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | inv =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op1, show encode TermOp1.inv = hl_val((#Tag.inv, #())) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op1, ((#Tag.inv, #()), &(encode t)))) = encode (PreTerm.op1 .inv t) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
   | op2 o t₁ t₂ ih₁ ih₂ =>
     cases o with
     | gmul =>
       simp only [PreTerm.toVec]; rw [encode_op2, show encode TermOp2.gmul = hl_val(#Tag.gmul) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih₂; twp_pures; twp_apply ih₁; twp_apply twp_hlDhAdd; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih₂; wp_pures; wp_apply ih₁; wp_apply twp_hlDhAdd; iexact H
     | exp =>
       simp only [PreTerm.toVec]; rw [encode_op2, show encode TermOp2.exp = hl_val(#Tag.exp) from rfl]
-      iintro H; twp_rec; tag_pures; twp_apply ih₁; twp_pures; twp_apply twp_hlToFrac; twp_apply twp_hlDhScale; iexact H
+      iintro H; wp_rec; tag_pures; wp_apply ih₁; wp_pures; wp_apply twp_hlToFrac; wp_apply twp_hlDhScale; iexact H
     | pair =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op2, show encode TermOp2.pair = hl_val(#Tag.pair) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op2, ((#Tag.pair, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .pair t₁ t₂) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | sealed =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op2, show encode TermOp2.sealed = hl_val(#Tag.sealed) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op2, ((#Tag.sealed, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .sealed t₁ t₂) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | add =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op2, show encode TermOp2.add = hl_val(#Tag.add) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op2, ((#Tag.add, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .add t₁ t₂) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
     | mul =>
       simp only [PreTerm.toVec, Vec.basis]; rw [encode_op2, show encode TermOp2.mul = hl_val(#Tag.mul) from rfl]
-      iintro H; twp_rec; tag_pures
+      iintro H; wp_rec; tag_pures
       rw [← encode_frac_zero (T := PreTerm), ← encode_frac_one (T := PreTerm),
           show hl_val((#Tag.op2, ((#Tag.mul, &(encode t₁)), &(encode t₂)))) = encode (PreTerm.op2 .mul t₁ t₂) from rfl]
-      twp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
+      wp_apply twp_ffunSingleton eqFrac twp_eqFrac; iexact H
 
 private theorem twp_hlFoldTreeNe {A : Type _} [Encode A] (op : A → A → A) (opv : Val)
     (hopv : ∀ (a b : A) (Ψ : Val → IProp GF),
@@ -740,12 +740,12 @@ private theorem twp_hlFoldTreeNe {A : Type _} [Encode A] (op : A → A → A) (o
   induction l generalizing t Ψ with
   | nil =>
     simp only [foldTreeNe, encode_nil]
-    iintro H; twp_rec; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; iexact H
   | cons x l ih =>
     simp only [foldTreeNe, encode_cons]
-    iintro H; twp_rec; twp_pures
-    twp_apply ih
-    twp_apply hopv
+    iintro H; wp_rec; wp_pures
+    wp_apply ih
+    wp_apply hopv
     iexact H
 
 private theorem twp_hlFoldTree {A : Type _} [Encode A] (op : A → A → A) (opv : Val)
@@ -757,11 +757,11 @@ private theorem twp_hlFoldTree {A : Type _} [Encode A] (op : A → A → A) (opv
   cases l with
   | nil =>
     simp only [foldTree, encode_nil]
-    iintro H; twp_rec; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures; iexact H
   | cons x l =>
     simp only [foldTree, encode_cons]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_hlFoldTreeNe op opv hopv
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_hlFoldTreeNe op opv hopv
     iexact H
 
 @[rocq_alias cryptis.hl_oneE]
@@ -777,8 +777,8 @@ private theorem twp_hlEncodeMono (m : Multiset PreTerm) (Ψ : Val → IProp GF) 
     Ψ (encode (MSet.eval (.op2 .mul) (.op0 .one) id m)) ⊢
       WP hl(&hlEncodeMono &(encode m)) @ s; E [{ Ψ }] := by
   rw [MSet.eval, List.map_id, MSet.encode_eq]
-  iintro H; twp_rec; rw [hlOne_eq]
-  twp_apply twp_hlFoldTree (.op2 .mul) (hlMk2 .mul) (twp_hlMk2 .mul) (.op0 .one)
+  iintro H; wp_rec; rw [hlOne_eq]
+  wp_apply twp_hlFoldTree (.op2 .mul) (hlMk2 .mul) (twp_hlMk2 .mul) (.op0 .one)
   iexact H
 
 private theorem twp_hlEncodeSum (ms : Multiset (Multiset PreTerm)) (Ψ : Val → IProp GF) :
@@ -786,17 +786,17 @@ private theorem twp_hlEncodeSum (ms : Multiset (Multiset PreTerm)) (Ψ : Val →
         (MSet.eval (.op2 .mul) (.op0 .one) id) ms)) ⊢
       WP hl(&hlEncodeSum &(encode ms)) @ s; E [{ Ψ }] := by
   rw [MSet.eval, MSet.encode_eq]
-  iintro H; twp_rec; rw [hlZero_eq]
-  twp_apply twp_mapList (MSet.eval (.op2 .mul) (.op0 .one) id) hlEncodeMono _
+  iintro H; wp_rec; rw [hlZero_eq]
+  wp_apply twp_mapList (MSet.eval (.op2 .mul) (.op0 .one) id) hlEncodeMono _
     (fun m _ => triple_of_twp (twp_hlEncodeMono m)) $$ [//] with -
-  twp_apply twp_hlFoldTree (.op2 .add) (hlMk2 .add) (twp_hlMk2 .add) (.op0 .zero)
+  wp_apply twp_hlFoldTree (.op2 .add) (hlMk2 .add) (twp_hlMk2 .add) (.op0 .zero)
   iexact H
 
 private theorem twp_hlIsNil {A : Type _} [Encode A] (l : List A) (Ψ : Val → IProp GF) :
     Ψ hl_val(#(decide (l = []))) ⊢ WP hl(&hlIsNil &(encode l)) @ s; E [{ Ψ }] := by
   cases l with
-  | nil => simp only [encode_nil, _root_.decide_true]; iintro H; twp_rec; twp_pures; iexact H
-  | cons x l => simp only [encode_cons, List.cons_ne_nil, _root_.decide_false]; iintro H; twp_rec; twp_pures; iexact H
+  | nil => simp only [encode_nil, _root_.decide_true]; iintro H; wp_rec; wp_pures; iexact H
+  | cons x l => simp only [encode_cons, List.cons_ne_nil, _root_.decide_false]; iintro H; wp_rec; wp_pures; iexact H
 
 @[rocq_alias cryptis.twp_hl_encode_poly]
 theorem twp_hlEncodePoly (p : Poly PreTerm) (Ψ : Val → IProp GF) :
@@ -805,39 +805,39 @@ theorem twp_hlEncodePoly (p : Poly PreTerm) (Ψ : Val → IProp GF) :
   cases hneg : MSet.toSortedList (Poly.toSMS p).negPart with
   | nil =>
     dsimp only
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [MSet.encode_eq (Poly.toSMS p).negPart, hneg]
-    twp_apply twp_hlIsNil
-    simp only [_root_.decide_true]; twp_pures
-    twp_apply twp_hlEncodeSum; iexact H
+    wp_apply twp_hlIsNil
+    simp only [_root_.decide_true]; wp_pures
+    wp_apply twp_hlEncodeSum; iexact H
   | cons x xs =>
     cases hpos : MSet.toSortedList (Poly.toSMS p).posPart with
     | nil =>
       dsimp only
-      iintro H; twp_rec; twp_pures
+      iintro H; wp_rec; wp_pures
       rw [MSet.encode_eq (Poly.toSMS p).negPart, hneg]
-      twp_apply twp_hlIsNil
-      simp only [List.cons_ne_nil, _root_.decide_false]; twp_pures
+      wp_apply twp_hlIsNil
+      simp only [_root_.decide_false]; wp_pures
       rw [MSet.encode_eq (Poly.toSMS p).posPart, hpos]
-      twp_apply twp_hlIsNil
-      simp only [_root_.decide_true]; twp_pures
+      wp_apply twp_hlIsNil
+      simp only [_root_.decide_true]; wp_pures
       rw [← hneg, ← MSet.encode_eq]
-      twp_apply twp_hlEncodeSum
-      twp_apply twp_hlMk1 .opp; iexact H
+      wp_apply twp_hlEncodeSum
+      wp_apply twp_hlMk1 .opp; iexact H
     | cons y ys =>
       dsimp only
-      iintro H; twp_rec; twp_pures
+      iintro H; wp_rec; wp_pures
       rw [MSet.encode_eq (Poly.toSMS p).negPart, hneg]
-      twp_apply twp_hlIsNil
-      simp only [List.cons_ne_nil, _root_.decide_false]; twp_pures
+      wp_apply twp_hlIsNil
+      simp only [_root_.decide_false]; wp_pures
       rw [MSet.encode_eq (Poly.toSMS p).posPart, hpos]
-      twp_apply twp_hlIsNil
-      simp only [List.cons_ne_nil, _root_.decide_false]; twp_pures
+      wp_apply twp_hlIsNil
+      simp only [_root_.decide_false]; wp_pures
       rw [← hneg, ← hpos, ← MSet.encode_eq, ← MSet.encode_eq]
-      twp_apply twp_hlEncodeSum
-      twp_apply twp_hlMk1 .opp; twp_pures
-      twp_apply twp_hlEncodeSum
-      twp_apply twp_hlMk2 .add; iexact H
+      wp_apply twp_hlEncodeSum
+      wp_apply twp_hlMk1 .opp; wp_pures
+      wp_apply twp_hlEncodeSum
+      wp_apply twp_hlMk2 .add; iexact H
 
 @[rocq_alias cryptis.twp_hl_of_frac]
 theorem twp_hlOfFrac (r : Frac PreTerm) (Ψ : Val → IProp GF) :
@@ -846,36 +846,36 @@ theorem twp_hlOfFrac (r : Frac PreTerm) (Ψ : Val → IProp GF) :
   by_cases hden : Frac.den r = 1
   · simp only [hden, ite_true]
     rw [← PreTerm.encodePoly]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_one (T := PreTerm)]
-    twp_apply twp_polyEq eqTerm twp_eqPreTerm
-    simp only [_root_.decide_true]; twp_pures
-    twp_apply twp_hlEncodePoly; iexact H
+    wp_apply twp_polyEq eqTerm twp_eqPreTerm
+    simp only [_root_.decide_true]; wp_pures
+    wp_apply twp_hlEncodePoly; iexact H
   · simp only [hden, ite_false]
     rw [← PreTerm.encodePoly, ← PreTerm.encodePoly]
-    iintro H; twp_rec; twp_pures
+    iintro H; wp_rec; wp_pures
     rw [← encode_poly_one (T := PreTerm)]
-    twp_apply twp_polyEq eqTerm twp_eqPreTerm
-    simp only [hden, _root_.decide_false]; twp_pures
-    twp_apply twp_hlEncodePoly
-    twp_apply twp_hlMk1 .inv; twp_pures
-    twp_apply twp_hlEncodePoly
-    twp_apply twp_hlMk2 .mul; iexact H
+    wp_apply twp_polyEq eqTerm twp_eqPreTerm
+    simp only [hden, _root_.decide_false]; wp_pures
+    wp_apply twp_hlEncodePoly
+    wp_apply twp_hlMk1 .inv; wp_pures
+    wp_apply twp_hlEncodePoly
+    wp_apply twp_hlMk2 .mul; iexact H
 
 private theorem twp_hlMkExp (b : PreTerm) (r : Frac PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (if r = 1 then b else PreTerm.op2 .exp b (PreTerm.ofFrac r))) ⊢
       WP hl(&hlMkExp &(encode b) &(encode r)) @ s; E [{ Ψ }] := by
   by_cases h : r = 1
   · simp only [h, ite_true]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_isOneFrac
-    simp only [_root_.decide_true]; twp_pures; iexact H
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_isOneFrac
+    simp only [_root_.decide_true]; wp_pures; iexact H
   · simp only [h, ite_false]
-    iintro H; twp_rec; twp_pures
-    twp_apply twp_isOneFrac
-    simp only [h, _root_.decide_false]; twp_pures
-    twp_apply twp_hlOfFrac
-    twp_apply twp_hlMk2 .exp; iexact H
+    iintro H; wp_rec; wp_pures
+    wp_apply twp_isOneFrac
+    simp only [h, _root_.decide_false]; wp_pures
+    wp_apply twp_hlOfFrac
+    wp_apply twp_hlMk2 .exp; iexact H
 
 @[rocq_alias cryptis.twp_hl_of_vec]
 theorem twp_hlOfVec (m : Vec PreTerm PreTerm) (Ψ : Val → IProp GF) :
@@ -896,67 +896,67 @@ theorem twp_hlOfVec (m : Vec PreTerm PreTerm) (Ψ : Val → IProp GF) :
       Φ (encode (if kv.2 = 1 then kv.1 else PreTerm.op2 .exp kv.1 (PreTerm.ofFrac kv.2))) ⊢
         WP hl(&f &(encode kv)) @ s; E [{ Φ }] := by
     rintro ⟨b, r⟩ Φ
-    iintro HΦ; rw [encode_pair]; twp_rec; twp_pures
-    twp_apply twp_hlMkExp; iexact HΦ
-  iintro H; twp_rec; twp_pures; rw [hlGone_eq]
-  twp_apply twp_mapList
+    iintro HΦ; rw [encode_pair]; wp_rec; wp_pures
+    wp_apply twp_hlMkExp; iexact HΦ
+  iintro H; wp_rec; wp_pures; rw [hlGone_eq]
+  wp_apply twp_mapList
     (fun (kv : PreTerm × Frac PreTerm) => if kv.2 = 1 then kv.1 else PreTerm.op2 .exp kv.1 (PreTerm.ofFrac kv.2))
     f (FFun.toSortedList m) (fun kv _ => triple_of_twp (hf kv)) $$ [//] with -
-  twp_apply twp_hlFoldTree (.op2 .gmul) (hlMk2 .gmul) (twp_hlMk2 .gmul) (.op0 .gone)
+  wp_apply twp_hlFoldTree (.op2 .gmul) (hlMk2 .gmul) (twp_hlMk2 .gmul) (.op0 .gone)
   iexact H
 
 @[rocq_alias cryptis.twp_hl_mul]
 theorem twp_hlMul (t₁ t₂ : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofFrac (PreTerm.toFrac t₁ * PreTerm.toFrac t₂))) ⊢
       WP hl(&hlMul &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_hlToFrac; twp_apply twp_hlToFrac
-  twp_apply twp_mulFrac; twp_apply twp_hlOfFrac; iexact H
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_hlToFrac; wp_apply twp_hlToFrac
+  wp_apply twp_mulFrac; wp_apply twp_hlOfFrac; iexact H
 
 @[rocq_alias cryptis.twp_hl_inv]
 theorem twp_hlInv (t : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofFrac (PreTerm.toFrac t)⁻¹)) ⊢
       WP hl(&hlInv &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec
-  twp_apply twp_hlToFrac; twp_apply twp_invFrac; twp_apply twp_hlOfFrac; iexact H
+  iintro H; wp_rec
+  wp_apply twp_hlToFrac; wp_apply twp_invFrac; wp_apply twp_hlOfFrac; iexact H
 
 @[rocq_alias cryptis.twp_hl_sum]
 theorem twp_hlSum (t₁ t₂ : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofFrac (PreTerm.toFrac t₁ + PreTerm.toFrac t₂))) ⊢
       WP hl(&hlSum &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_hlToFrac; twp_apply twp_hlToFrac
-  twp_apply twp_addFrac; twp_apply twp_hlOfFrac; iexact H
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_hlToFrac; wp_apply twp_hlToFrac
+  wp_apply twp_addFrac; wp_apply twp_hlOfFrac; iexact H
 
 @[rocq_alias cryptis.twp_hl_opp]
 theorem twp_hlOpp (t : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofFrac (-PreTerm.toFrac t))) ⊢
       WP hl(&hlOpp &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec
-  twp_apply twp_hlToFrac; twp_apply twp_fracOpp; twp_apply twp_hlOfFrac; iexact H
+  iintro H; wp_rec
+  wp_apply twp_hlToFrac; wp_apply twp_fracOpp; wp_apply twp_hlOfFrac; iexact H
 
 @[rocq_alias cryptis.twp_hl_gmul]
 theorem twp_hlGmul (t₁ t₂ : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofVec (PreTerm.toVec t₁ + PreTerm.toVec t₂))) ⊢
       WP hl(&hlGmul &(encode t₁) &(encode t₂)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_hlToVec; twp_apply twp_hlToVec
-  twp_apply twp_hlDhAdd; twp_apply twp_hlOfVec; iexact H
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_hlToVec; wp_apply twp_hlToVec
+  wp_apply twp_hlDhAdd; wp_apply twp_hlOfVec; iexact H
 
 @[rocq_alias cryptis.twp_hl_ginv]
 theorem twp_hlGinv (t : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofVec (-PreTerm.toVec t))) ⊢
       WP hl(&hlGinv &(encode t)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec
-  twp_apply twp_hlToVec; twp_apply twp_hlDhOpp; twp_apply twp_hlOfVec; iexact H
+  iintro H; wp_rec
+  wp_apply twp_hlToVec; wp_apply twp_hlDhOpp; wp_apply twp_hlOfVec; iexact H
 
 @[rocq_alias cryptis.twp_hl_exp]
 theorem twp_hlExp (b e : PreTerm) (Ψ : Val → IProp GF) :
     Ψ (encode (PreTerm.ofVec (SMul.smul (PreTerm.toFrac e) (PreTerm.toVec b)))) ⊢
       WP hl(&hlExp &(encode b) &(encode e)) @ s; E [{ Ψ }] := by
-  iintro H; twp_rec; twp_pures
-  twp_apply twp_hlToVec; twp_apply twp_hlToFrac
-  twp_apply twp_hlDhScale; twp_apply twp_hlOfVec; iexact H
+  iintro H; wp_rec; wp_pures
+  wp_apply twp_hlToVec; wp_apply twp_hlToFrac
+  wp_apply twp_hlDhScale; wp_apply twp_hlOfVec; iexact H
 
 end AlgebraProofs
 

@@ -117,7 +117,7 @@ theorem eval_basis_id [LinearOrder α] (v : Vec α β) :
     induction l with
     | nil => simp
     | cons a l ih =>
-      simp only [List.map_cons, List.sum_cons, Finsupp.add_apply, ih, Finsupp.single_apply,
+      simp only [List.map_cons, List.sum_cons, add_apply, ih, Finsupp.single_apply,
         List.mem_cons, List.count_cons]
       by_cases hka : a = k
       · subst hka
